@@ -1,0 +1,11 @@
+<resources>
+    <string name="transparency">透明度 %1$d%%</string>
+    <string name="coverage_opacity">浓度 %1$d%%</string>
+    <string name="rgb_channel">%1$c\u2003%2$d</string>
+    <string name="layer_count">%1$d/%2$d</string>
+    <string name="atlas_failed">导入失败，请选择完整的个人地图 ZIP 包并检查可用空间。</string>
+    <string name="route_status">%1$s\u2002·\u2002%2$s</string>
+    <string name="disclosure_open">%1$s\u2002－</string>
+    <string name="disclosure_closed">%1$s\u2002＋</string>
+    <string name="trail_legend">行走轨迹\n估算半径 %1$d 米</string>
+</resources>

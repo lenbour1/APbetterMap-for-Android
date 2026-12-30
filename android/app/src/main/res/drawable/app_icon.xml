@@ -1,0 +1,4 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><shape><solid android:color="#FFE7AA"/><corners android:radius="8dp"/></shape></item>
+    <item android:top="8dp" android:bottom="8dp" android:left="8dp" android:right="8dp" android:drawable="@drawable/ic_map_pinned"/>
+</layer-list>

@@ -1,3 +1,15 @@
+# 星原随行 · APbetterMap 安卓适配分支
+
+本仓库是 **KaCarl19 开发的 APbetterMap 的非官方 Android 分支**。安卓适配从电脑版 v1.9.2 开始，感谢上游提供地图坐标、点位格式、预设路线及素材出处。[上游仓库](https://github.com/KaCarl19/APbetterMap) · [分支起点 f7f3177](https://github.com/KaCarl19/APbetterMap/commit/f7f317748f9d3655f41d281e437ee58ac77de0c5)
+
+Android 10 及以上可在手机本机识别游戏小地图，查看悬浮地图、筛选图层、记录足迹和挑战，或跟随社区路线跑图。公开 APK 首次启动需导入用电脑版素材生成的个人地图 ZIP。
+
+**[下载 Android v0.3.1 APK](https://github.com/lenbour1/APbetterMap/raw/refs/heads/main/android/downloads/APbetterMap-Android-v0.3.1.apk)** · [制作个人地图包](android/README.md#准备个人地图包) · [使用说明与致谢](android/README.md) · [SHA-256](android/downloads/SHA256SUMS)
+
+以下为上游 Windows 项目的原始说明，电脑版下载、使用方式和鸣谢均保留在下方。
+
+---
+
 <p align="center">
   <img src="docs/banner.png" width="960" alt="蓝原更好的地图 APbetterMap">
 </p>
