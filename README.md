@@ -3,10 +3,10 @@
 >
 > ### 年前赶工做出来了，~~也算是49年入国（哭笑）~~，欢迎各位来玩，闲聊游戏群：
 >
-> # <font color="red"> 828947560</font>
+> # [828947560](https://qm.qq.com/q/LXhsDg98MC "点击加入 QQ 群")
 >
 
-**[下载 Android v0.3.1 APK](https://github.com/lenbour1/APbetterMap/releases/download/android-v0.3.1/APbetterMap-Android-v0.3.1.apk)** · [发布说明](https://github.com/lenbour1/APbetterMap/releases/tag/android-v0.3.1) · [制作个人地图包](android/README.md#准备个人地图包) · [地图接口与示例](android/MAP-API.md)
+**[下载 Android v0.3.1 APK](https://github.com/lenbour1/APbetterMap-for-Android/releases/download/android-v0.3.1/APbetterMap-Android-v0.3.1.apk)** · [发布说明](https://github.com/lenbour1/APbetterMap-for-Android/releases/tag/android-v0.3.1) · [制作个人地图包](android/README.md#准备个人地图包) · [地图接口与示例](android/MAP-API.md)
 
 星原随行是《蓝色星原：旅谣》的非官方安卓外置地图。本仓库是 KaCarl19 的 APbetterMap 安卓适配分支，基于电脑版 v1.9.2 开发。在手机上查看点位、跟着悬浮地图跑路线，也能回看自己走过的地方。[上游仓库](https://github.com/KaCarl19/APbetterMap) · [分支起点](https://github.com/KaCarl19/APbetterMap/commit/f7f317748f9d3655f41d281e437ee58ac77de0c5) · [电脑版原文与鸣谢](WINDOWS.md)
 
@@ -20,7 +20,7 @@
 
 ## 第一次使用
 
-1. **安装应用。** 在手机上下载并安装 `APbetterMap-Android-v0.3.1.apk`。需要核对文件时，使用对应的 SHA-256。[校验文件](https://github.com/lenbour1/APbetterMap/releases/download/android-v0.3.1/SHA256SUMS)
+1. **安装应用。** 在手机上下载并安装 `APbetterMap-Android-v0.3.1.apk`。需要核对文件时，使用对应的 SHA-256。[校验文件](https://github.com/lenbour1/APbetterMap-for-Android/releases/download/android-v0.3.1/SHA256SUMS)
 2. **准备地图。** 在 Windows 电脑版依次加载新芽山谷、弗利斯城邦和夏露露村，用本仓库的制图工具生成 `APbetterMap-personal.zip`。想看更多奇波头像和对决图标，制图时加上 `--extra-icons`。[制图步骤和命令](android/README.md#准备个人地图包)
 3. **导入整包。** 把生成的 ZIP 传到手机，在星原随行点「选择个人地图包」，直接选中该 ZIP。进入新芽山谷后，点左上角的地名切换地图。
 4. **开启悬浮定位。** 在游戏里将小地图设为「锁定方向」，回到星原随行点「悬浮定位」，允许悬浮窗和系统屏幕共享。支持单应用共享时选择《蓝色星原》。横屏进入游戏，保持左上角小地图完整可见。

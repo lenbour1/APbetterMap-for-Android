@@ -6,7 +6,7 @@
 
 ## 安装
 
-1. 在 Android 10 或更高版本的手机上安装公开版。[下载 v0.3.1 APK](https://github.com/lenbour1/APbetterMap/releases/download/android-v0.3.1/APbetterMap-Android-v0.3.1.apk) · [SHA-256 校验文件](https://github.com/lenbour1/APbetterMap/releases/download/android-v0.3.1/SHA256SUMS) · [发布说明](https://github.com/lenbour1/APbetterMap/releases/tag/android-v0.3.1)
+1. 在 Android 10 或更高版本的手机上安装公开版。[下载 v0.3.1 APK](https://github.com/lenbour1/APbetterMap-for-Android/releases/download/android-v0.3.1/APbetterMap-Android-v0.3.1.apk) · [SHA-256 校验文件](https://github.com/lenbour1/APbetterMap-for-Android/releases/download/android-v0.3.1/SHA256SUMS) · [发布说明](https://github.com/lenbour1/APbetterMap-for-Android/releases/tag/android-v0.3.1)
 2. 在电脑上按下一节生成个人地图 ZIP，传到手机的「下载」文件夹。
 3. 首次打开星原随行，点「选择个人地图包」，选中完整的 ZIP。导入成功后会打开新芽山谷，点左上角地名可切换弗利斯城邦和夏露露村。
 
@@ -15,7 +15,7 @@
 ## 准备个人地图包
 
 1. 在 Windows 上运行电脑版 APbetterMap，准备好点位和图标素材。依次打开新芽山谷、弗利斯城邦和夏露露村，等底图加载完成。确认安装目录下有 `maps/poi` 和 `maps/cache`。[电脑版下载](https://github.com/KaCarl19/APbetterMap/releases)
-2. 下载并解压本分支的完整源码，在包含 `android`、`bsm` 和 `assets` 的仓库根目录打开 PowerShell。准备 Python 3.12 或更新版本。[完整源码](https://github.com/lenbour1/APbetterMap/archive/refs/heads/main.zip)
+2. 下载并解压本分支的完整源码，在包含 `android`、`bsm` 和 `assets` 的仓库根目录打开 PowerShell。准备 Python 3.12 或更新版本。[完整源码](https://github.com/lenbour1/APbetterMap-for-Android/archive/refs/heads/main.zip)
 3. 将下面的安装路径换成第 1 步包含 `maps` 的目录，运行两条命令。
 
 ```powershell
