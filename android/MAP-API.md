@@ -159,7 +159,7 @@ OK-AP 的 `x, z` 表示游戏世界坐标。下列 `u, v` 对应 APbetterMap 画
 
 ## 安卓定位流程
 
-Android v0.3.1 的实时坐标属于应用内部数据。APK 只导出启动界面，屏幕共享服务设为 `exported=false`，权限清单中没有 `INTERNET`。其他应用可生成地图包或路线供用户选择导入。工坊网页交给外部浏览器打开。[应用清单](app/src/main/AndroidManifest.xml)
+安卓的实时坐标属于应用内部数据。APK 只导出启动界面，屏幕共享服务设为 `exported=false`。其他应用可生成地图包或路线供用户选择导入。工坊网页交给外部浏览器打开。v0.3.2 体验版增加了 `INTERNET` 权限，手动检查更新时会读取所选来源的公开版本信息。地图匹配、画面处理与足迹记录均在本机进行。[应用清单](app/src/main/AndroidManifest.xml) · [更新请求](app/src/main/java/app/apbettermap/mobile/UpdatePanel.java)
 
 1. 玩家同意系统屏幕共享后，`ProjectionService.process()` 取最新帧，识别横屏游戏左上角的小地图。省电、均衡、流畅三档每秒最多采样 1、2、4 次，静止或温控时自动降频。[采集服务](app/src/main/java/app/apbettermap/mobile/ProjectionService.java)
 2. `Tracker` 确定小地图圆心与半径，`TerrainMatcher` 用离线索引匹配地形。应用内的 `ProjectionService.location()` 返回当前 `Fix` 或 `null`。调用方需先判空。`region` 的 0、1、2 分别代表 `xysg`、`fls`、`xll`，`x, y` 为地图像素，`score` 为匹配得分，`scale` 为匹配尺度。[跟踪器](app/src/main/java/app/apbettermap/mobile/Tracker.java) · [地形匹配](app/src/main/java/app/apbettermap/mobile/TerrainMatcher.java)

@@ -26,12 +26,26 @@ public final class MapActivity extends Activity {
     private TextView choosePackage, packageMessage;
     private Atlas atlas;
     private MapCanvas map;
-    private TextView region, search, start, status, trailLegend;
+    private TextView region, search, start, status, trailLegend, trail;
     private FrameLayout stage;
-    private LinearLayout toolbar, locationPanel, details, trailPanel;
+    private LinearLayout top, toolbar, locationPanel, details, trailPanel;
+    private Runnable detailReturn, unregisterMapBack;
+    private TerrariaEasterEgg easterEgg;
+    private boolean pixelSkin, showingStop;
+    private final SharedPreferences.OnSharedPreferenceChangeListener skinListener = (prefs, key) -> {
+        if (PixelSkin.ENABLED.equals(key)) applySkin();
+    };
     private int current;
+    private MapAppearance legendStyle;
     private boolean authorizing;
     private final Runnable observer = this::refresh;
+    private final Runnable trailObserver = () -> {
+        if (trailPanel.getVisibility() != View.VISIBLE) return;
+        TrailStore.Layer layer = atlas.trails.layer(current);
+        MapAppearance style = atlas.trails.style;
+        if ((layer != null && layer.bounds.isEmpty()) || (!style.showLine && !style.showCoverage)) exitTrail();
+        else updateLegend();
+    };
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -44,6 +58,7 @@ public final class MapActivity extends Activity {
         FrameLayout root = new FrameLayout(this);
         stage = new FrameLayout(this);
         map = new MapCanvas(this);
+        watchSequence();
         root.addView(map,new FrameLayout.LayoutParams(MATCH_PARENT,MATCH_PARENT));
         root.addView(stage,new FrameLayout.LayoutParams(MATCH_PARENT,MATCH_PARENT));
         if (Build.VERSION.SDK_INT >= 30) {
@@ -70,6 +85,26 @@ public final class MapActivity extends Activity {
         map.load(current);
     }
 
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    private void watchSequence() {
+        if (atlas.prefs.getBoolean(PixelSkin.UNLOCKED, false)) return;
+        easterEgg = new TerrariaEasterEgg(stage, atlas.prefs);
+        map.setOnTouchListener((view, event) -> {
+            easterEgg.touch(event);
+            return false;
+        });
+    }
+
+    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        if (easterEgg != null && easterEgg.key(event)) return true;
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (!focused && easterEgg != null) easterEgg.reset();
+    }
+
     private void firstRun() {
         ScrollView page = new ScrollView(this);
         page.setBackgroundColor(PAPER);
@@ -88,10 +123,11 @@ public final class MapActivity extends Activity {
         choosePackage = action(this,R.drawable.ic_map,"选择个人地图包",Color.WHITE,GREEN,()->pickFile(MAP_PACK));
         column.addView(choosePackage,row(this,WRAP_CONTENT,52));
         TextView help = action(this,R.drawable.ic_info,"查看制作方法",DARK,MINT,
-                ()->openLink("https://github.com/lenbour1/APbetterMap/tree/main/android#准备个人地图包"));
+                ()->openLink(UpdatePanel.REPOSITORY + "/tree/main/android#准备个人地图包"));
         LinearLayout.LayoutParams p = row(this,WRAP_CONTENT,48);
         p.topMargin = dp(this,14);
         column.addView(help,p);
+        column.addView(option(this, "软件更新", false, () -> new UpdatePanel(this).show()), row(this, 150, 48));
         packageMessage = label(this,"",15,DARK,true);
         packageMessage.setGravity(CENTER);
         packageMessage.setPadding(0,dp(this,12),0,0);
@@ -138,7 +174,7 @@ public final class MapActivity extends Activity {
     }
 
     private void topControls() {
-        LinearLayout top = group(this,HORIZONTAL,PAPER);
+        top = group(this,HORIZONTAL,PAPER);
         region = label(this,"",17,INK,true);
         region.setPadding(dp(this,16),0,dp(this,10),0);
         region.setCompoundDrawablePadding(dp(this,4));
@@ -202,7 +238,7 @@ public final class MapActivity extends Activity {
         status.setMaxLines(2);
         status.setEllipsize(TextUtils.TruncateAt.END);
         locationPanel.addView(status,row(this,94,46));
-        TextView trail = action(this,R.drawable.ic_route,"足迹",GREEN,MINT,this::footprints);
+        trail = action(this,R.drawable.ic_route,"足迹",GREEN,MINT,this::footprints);
         trail.setPadding(dp(this,8),0,dp(this,8),0);
         LinearLayout.LayoutParams trailParams = row(this,WRAP_CONTENT,46);
         trailParams.setMarginEnd(dp(this,6));
@@ -220,16 +256,54 @@ public final class MapActivity extends Activity {
         trailPanel.setVisibility(View.GONE);
         stage.addView(trailPanel,place(this,WRAP_CONTENT,WRAP_CONTENT,BOTTOM|START,14,16));
     }
+
+    private void applySkin() {
+        if (easterEgg != null && atlas.prefs.getBoolean(PixelSkin.UNLOCKED, false)) {
+            easterEgg.reset();
+            easterEgg = null;
+            map.setOnTouchListener(null);
+        }
+        pixelSkin = PixelSkin.activeFrame(atlas.prefs) != PixelSkin.DEFAULT;
+        PixelSkin.toolbar(top, pixelSkin);
+        PixelSkin.toolbar(toolbar, pixelSkin);
+        PixelSkin.toolbar(locationPanel, pixelSkin);
+        PixelSkin.toolbar(trailPanel, pixelSkin);
+        region.setTextColor(pixelSkin ? PixelSkin.CREAM : INK);
+        search.setTextColor(pixelSkin ? PixelSkin.SKY : 0xff3d5d55);
+        trailLegend.setTextColor(pixelSkin ? PixelSkin.CREAM : DARK);
+        status.setTextColor(pixelSkin ? PixelSkin.MOSS : DARK);
+        int accent = pixelSkin ? PixelSkin.MOSS : GREEN;
+        region.setCompoundDrawablesWithIntrinsicBounds(null, null, icon(this, R.drawable.ic_chevron_down, accent), null);
+        search.setCompoundDrawablesWithIntrinsicBounds(icon(this, R.drawable.ic_search, accent), null, null, null);
+        trail.setBackground(pixelSkin ? PixelSkin.panel(this, PixelSkin.INDIGO) : bg(this, MINT, 18));
+        trail.setTextColor(pixelSkin ? PixelSkin.CREAM : GREEN);
+        trail.setCompoundDrawablesWithIntrinsicBounds(icon(this, R.drawable.ic_route, accent), null, null, null);
+        updateStart(ProjectionService.active());
+    }
     private void updateLegend() {
-        trailLegend.setText(getString(R.string.trail_legend, atlas.trails.style.sizes[MapAppearance.COVERAGE]));
+        MapAppearance style = atlas.trails.style;
+        if (style == legendStyle) return;
+        legendStyle = style;
+        if (!style.showCoverage) {
+            trailLegend.setText("行走轨迹");
+            return;
+        }
+        int title = style.showLine ? R.string.trail_legend : R.string.coverage_legend;
+        trailLegend.setText(getString(title, style.sizes[MapAppearance.COVERAGE]));
     }
     private void exitTrail() {
         if (trailPanel.getVisibility() != View.VISIBLE) return;
         map.endTrail();
         trailPanel.setVisibility(View.GONE);
         locationPanel.setVisibility(View.VISIBLE);
+        updateMapBack();
     }
     private void showTrail() {
+        if (!atlas.trails.style.showLine && !atlas.trails.style.showCoverage) {
+            Toast.makeText(this,"轨迹和足迹范围均已隐藏",Toast.LENGTH_SHORT).show();
+            appearance();
+            return;
+        }
         TrailStore.Layer layer = atlas.trails.layer(current);
         if (layer == null || map.data == null) {
             Toast.makeText(this,"正在读取本区轨迹",Toast.LENGTH_SHORT).show();
@@ -244,6 +318,7 @@ public final class MapActivity extends Activity {
         updateLegend();
         locationPanel.setVisibility(View.GONE);
         trailPanel.setVisibility(View.VISIBLE);
+        updateMapBack();
     }
     private void trailOption(LinearLayout list, String title, String key, boolean value) {
         Switch toggle = new Switch(this);
@@ -252,18 +327,22 @@ public final class MapActivity extends Activity {
         toggle.setTextSize(16);
         toggle.setChecked(value);
         toggle.setOnCheckedChangeListener((button,enabled) -> {
+            if (TrailStore.DAILY_CLEAR.equals(key)) {
+                atlas.trails.setDailyClear(enabled);
+                if (enabled) Toast.makeText(this,"每天本地时间 00:00 清除全部地图的足迹",Toast.LENGTH_LONG).show();
+                return;
+            }
             atlas.prefs.edit().putBoolean(key,enabled).apply();
             switch (key) {
                 case "recordTrail" -> ProjectionService.setRecording(enabled);
-                case "showLine" -> atlas.trails.showLine = enabled;
-                case "showCoverage" -> atlas.trails.showCoverage = enabled;
                 case "showSpecial" -> atlas.trails.showSpecial = enabled;
             }
             atlas.trails.changed();
         });
         list.addView(toggle,row(this,MATCH_PARENT,48));
     }
-    private void footprints() {
+    private AlertDialog footprints() {
+        atlas.trails.checkDailyClear();
         LinearLayout list = group(this,VERTICAL,0);
         list.setPadding(dp(this,22),dp(this,8),dp(this,22),dp(this,8));
         int count = 0;
@@ -276,61 +355,35 @@ public final class MapActivity extends Activity {
         list.addView(special,row(this,MATCH_PARENT,48));
         trailOption(list,"地图显示特殊奇波","showSpecial",atlas.trails.showSpecial);
         trailOption(list,"发现特殊奇波时震动","vibrateSpecial",atlas.prefs.getBoolean("vibrateSpecial",true));
-        TextView completed = label(this,"本区已识别的挑战",16,GREEN,true);
+        TextView completed = label(this,"本区挑战与解谜记录",16,GREEN,true);
         completed.setBackground(bg(this,MINT,12));
         completed.setPadding(dp(this,12),0,dp(this,12),0);
         completed.setCompoundDrawablesWithIntrinsicBounds(null,null,icon(this,R.drawable.ic_check,GREEN),null);
         list.addView(completed,row(this,MATCH_PARENT,48));
-        trailOption(list,"自动记录挑战绿勾","autoChallenges",atlas.prefs.getBoolean("autoChallenges",true));
+        trailOption(list,"自动记录挑战与解谜","autoChallenges",atlas.prefs.getBoolean("autoChallenges",true));
         trailOption(list,"自动记录轨迹","recordTrail",atlas.prefs.getBoolean("recordTrail",true));
-        trailOption(list,"地图显示轨迹","showLine",atlas.trails.showLine);
-        trailOption(list,"地图显示足迹范围","showCoverage",atlas.trails.showCoverage);
-        TextView customize = label(this, "地图外观", 16, GREEN, true);
-        customize.setBackground(bg(this, MINT, 12));
-        customize.setPadding(dp(this,12), 0, dp(this,12), 0);
-        customize.setCompoundDrawablesWithIntrinsicBounds(null,null,icon(this,R.drawable.ic_settings_2,GREEN),null);
-        list.addView(customize,row(this,MATCH_PARENT,48));
-        list.addView(label(this,"估算半径",16,INK,true),row(this,MATCH_PARENT,42));
-        RadioGroup radii = new RadioGroup(this);
-        String[] names = {"35 米   步行参考","80 米   低空保守估计","100 米   平地骑乘参考"};
-        for (int i=0; i<TrailStore.RADII.length; i++) {
-            RadioButton radio = new RadioButton(this);
-            radio.setText(names[i]);
-            radio.setTextSize(16);
-            radio.setTextColor(INK);
-            radio.setId(View.generateViewId());
-            int metres = TrailStore.RADII[i];
-            radii.addView(radio,new RadioGroup.LayoutParams(MATCH_PARENT,dp(this,44)));
-            if (metres == atlas.trails.style.sizes[MapAppearance.COVERAGE]) radii.check(radio.getId());
-            radio.setOnClickListener(v -> {
-                atlas.trails.style.sizes[MapAppearance.COVERAGE] = metres;
-                atlas.prefs.edit().putInt("trailRadius",metres).apply();
-                atlas.trails.changed();
-                updateLegend();
-            });
-        }
-        list.addView(radii);
-        TextView hint = label(this,"在地图外观中可自定义半径。足迹范围按历史轨迹估算，实际扫描还受高度和时机影响。",14,DARK,false);
-        hint.setPadding(0,dp(this,8),0,0);
-        list.addView(hint);
+        trailOption(list,"每天自动清除足迹",TrailStore.DAILY_CLEAR,atlas.prefs.getBoolean(TrailStore.DAILY_CLEAR,false));
+        TextView clear = label(this,"清除全部足迹",16,CORAL,true);
+        clear.setGravity(CENTER);
+        clear.setBackground(bg(this,0xffffe2dc,12));
+        list.addView(clear,row(this,MATCH_PARENT,48));
+        click(clear,this::confirmClearTrails);
         ScrollView scroll = new ScrollView(this);
         scroll.addView(list);
         AlertDialog sheet = new AlertDialog.Builder(this).setTitle(Atlas.NAMES[current] + " · 足迹").setView(scroll)
                 .setPositiveButton("查看本区足迹",(d,b)->showTrail()).setNegativeButton("关闭",null).show();
-        click(customize, () -> {
-            sheet.dismiss();
-            appearance();
-        });
-        click(special,()->{
-            sheet.dismiss();
-            discoveries();
-        });
-        click(completed,()->{
-            sheet.dismiss();
-            completedChallenges();
-        });
+        click(special, () -> discoveries(sheet, 0));
+        click(completed, () -> completedChallenges(sheet, 0));
+        return sheet;
     }
-    private void completedChallenges() {
+    private void confirmClearTrails() {
+        new AlertDialog.Builder(this).setTitle("清除全部足迹？")
+                .setMessage("将永久清除三张地图的轨迹线和足迹范围。保留特殊奇波标记、挑战与解谜记录和路线进度。")
+                .setNegativeButton("取消",null)
+                .setPositiveButton("清除",(d,b) -> atlas.trails.clearTrails()).show()
+                .getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(CORAL);
+    }
+    private void completedChallenges(AlertDialog sheet, int selected) {
         Atlas.Region data = map.data;
         if (data == null || data.index != current) {
             Toast.makeText(this,"当前地图正在载入",Toast.LENGTH_SHORT).show();
@@ -338,12 +391,13 @@ public final class MapActivity extends Activity {
         }
         List<Atlas.Point> recorded = new ArrayList<>();
         for (Atlas.Point p : data.all) {
-            if ((p.layer.name.equals("挑战") || p.layer.name.equals("探索挑战")) && p.recordedAt() > 0) recorded.add(p);
+            if (Atlas.isChallenge(p.layer.name) && p.recordedAt() > 0) recorded.add(p);
         }
-        var dialog = new AlertDialog.Builder(this).setTitle(Atlas.NAMES[current]+" · 已识别的挑战")
+        var dialog = new AlertDialog.Builder(this).setTitle(Atlas.NAMES[current]+" · 挑战与解谜")
                 .setNegativeButton("关闭",null);
         if (recorded.isEmpty()) {
-            dialog.setMessage("定位时连续看清挑战图标右下角的绿色对勾，就会记录在这里。").show();
+            dialog.setMessage(atlas.prefs.getBoolean("autoChallenges",true)
+                    ? "本区尚未识别到挑战或解谜图标右下角的绿勾。" : "自动记录挑战与解谜已关闭。").show();
             return;
         }
         recorded.sort(Comparator.comparingLong(Atlas.Point::recordedAt).reversed());
@@ -351,20 +405,24 @@ public final class MapActivity extends Activity {
         String[] rows = new String[recorded.size()];
         for (int i=0; i<rows.length; i++) {
             Atlas.Point p = recorded.get(i);
-            rows[i] = p.name + "   ·   " + p.x + ", " + p.y + "\n" + time.format(new Date(p.recordedAt()));
+            String name = p.layer.name.equals(p.name) ? p.name : p.layer.name + " · " + p.name;
+            rows[i] = name + "\n" + p.x + ", " + p.y + "   ·   " + time.format(new Date(p.recordedAt()));
         }
-        dialog.setItems(rows,(dialogView,i)->{
+        AlertDialog history = dialog.setItems(rows,(dialogView,i)->{
+            sheet.dismiss();
             Atlas.Point point = recorded.get(i);
             exitTrail();
             map.show(point);
             pointDetails(point);
+            detailReturn = () -> completedChallenges(footprints(), i);
         }).show();
+        history.getListView().setSelection(Math.min(selected,rows.length-1));
     }
     private String position(KiboTracker.Mark mark) {
         if (mark.bearing()) return "仅方向 · 从 " + mark.fromX + ", " + mark.fromY + " 出发";
         return "估算位置 · " + mark.x + ", " + mark.y;
     }
-    private void discoveries() {
+    private void discoveries(AlertDialog sheet, int selected) {
         List<KiboTracker.Mark> local = new ArrayList<>();
         for (var mark : atlas.trails.special.marks) if (mark.region == current) local.add(mark);
         local.sort(Comparator.comparingLong((KiboTracker.Mark mark) -> mark.seen).reversed());
@@ -380,7 +438,8 @@ public final class MapActivity extends Activity {
             String done = atlas.trails.special.completed.contains(mark.id) ? "  ·  已完成" : "";
             items[i] = time.format(new Date(mark.seen)) + done + "\n" + position(mark);
         }
-        dialog.setItems(items,(d,i)->{
+        AlertDialog history = dialog.setItems(items,(d,i)->{
+            sheet.dismiss();
             var mark = local.get(i);
             exitTrail();
             pointDetails(null);
@@ -390,16 +449,19 @@ public final class MapActivity extends Activity {
                 atlas.trails.changed();
             }
             map.show(mark);
-            if (atlas.trails.special.completed.contains(mark.id)) specialDetails(mark);
+            specialDetails(mark).setOnDismissListener(ignored -> {
+                if (!isDestroyed() && !isFinishing()) discoveries(footprints(), i);
+            });
         }).show();
+        history.getListView().setSelection(Math.min(selected,items.length-1));
     }
-    private void specialDetails(KiboTracker.Mark mark) {
+    private AlertDialog specialDetails(KiboTracker.Mark mark) {
         pointDetails(null);
         boolean done = atlas.trails.special.completed.contains(mark.id);
         String seen = new java.text.SimpleDateFormat("MM-dd HH:mm",Locale.CHINA).format(new Date(mark.seen));
         String description = position(mark)+"\n最近发现  "+seen;
         if (mark.bearing()) description += "\n图标贴在小地图边缘，沿金色箭头方向寻找。靠近后会更新位置。";
-        new AlertDialog.Builder(this).setTitle("特殊奇波").setMessage(description)
+        return new AlertDialog.Builder(this).setTitle("特殊奇波").setMessage(description)
                 .setPositiveButton(done ? "撤销完成" : "标为完成",(d,b)->atlas.trails.setCompleted(mark.id,!done))
                 .setNegativeButton("关闭",null).show();
     }
@@ -416,14 +478,43 @@ public final class MapActivity extends Activity {
             dlg.dismiss();
         }).setNegativeButton("取消",null).show();
     }
+    private void updateMapBack() {
+        if (Build.VERSION.SDK_INT < 33) return;
+        boolean active = details != null || trailPanel.getVisibility() == View.VISIBLE;
+        if (active && unregisterMapBack == null) {
+            android.window.OnBackInvokedCallback callback = this::backFromMap;
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback);
+            unregisterMapBack = () -> getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(callback);
+        } else if (!active && unregisterMapBack != null) {
+            unregisterMapBack.run();
+            unregisterMapBack = null;
+        }
+    }
+    @android.annotation.SuppressLint("GestureBackNavigation")
+    @Override public void onBackPressed() {
+        if (details != null || (trailPanel != null && trailPanel.getVisibility() == View.VISIBLE)) backFromMap();
+        else super.onBackPressed();
+    }
+    private void backFromMap() {
+        if (details == null) {
+            exitTrail();
+            return;
+        }
+        Runnable parent = detailReturn;
+        pointDetails(null);
+        if (parent != null) parent.run();
+    }
     private void pointDetails(Atlas.Point point) {
         if (point == null && trailPanel.getVisibility() == View.VISIBLE) return;
+        detailReturn = null;
         if (details != null) stage.removeView(details);
         details = null;
         toolbar.setVisibility(point==null ? View.VISIBLE : View.GONE);
         locationPanel.setVisibility(point==null ? View.VISIBLE : View.GONE);
         if (point == null) {
             map.clearSelection();
+            updateMapBack();
             return;
         }
         details = group(this,HORIZONTAL,PAPER);
@@ -439,15 +530,15 @@ public final class MapActivity extends Activity {
         boolean wasDone = point.done();
         TextView done = action(this,R.drawable.ic_check,wasDone ? "撤销完成" : "标为完成",Color.WHITE,GREEN,() -> {
             atlas.setDone(point,!wasDone);
-            pointDetails(null);
-            ProjectionService.refreshOverlay();
+            backFromMap();
         });
         details.addView(done,row(this,WRAP_CONTENT,46));
-        details.addView(button(this,R.drawable.ic_x,"关闭详情",DARK,()->pointDetails(null)),row(this,42,46));
+        details.addView(button(this,R.drawable.ic_x,"关闭详情",DARK,this::backFromMap),row(this,42,46));
         stage.addView(details,place(this,MATCH_PARENT,WRAP_CONTENT,BOTTOM,14,16));
+        updateMapBack();
     }
     private void layers() {
-        if (map.data != null) new LayerPanel(this, map.data).show(stage, map);
+        if (map.data != null) new LayerPanel(this, map.data).show(stage);
     }
 
     private void find() {
@@ -494,6 +585,13 @@ public final class MapActivity extends Activity {
             dlg.dismiss();
             map.show(p);
             pointDetails(p);
+            detailReturn = () -> {
+                if (map.data != data) return;
+                dlg.show();
+                text.setText(text.getText().toString());
+                list.setSelection(i);
+                list.requestFocus();
+            };
         });
         dlg.show();
         text.setText("");
@@ -502,12 +600,46 @@ public final class MapActivity extends Activity {
     }
 
     private void options() {
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout menu = group(this, VERTICAL, 0);
+        int margin = dp(this, 18);
+        menu.setPadding(margin, 0, margin, dp(this, 6));
+        scroll.addView(menu);
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("设置").setView(scroll)
+                .setNegativeButton("关闭", null).create();
+        menu.addView(label(this, "定位频率", 16, DARK, true), row(this, MATCH_PARENT, 38));
         String[] labels = {"省电   ·   每秒最多 1 次", "均衡   ·   每秒最多 2 次", "流畅   ·   每秒最多 4 次"};
-        new AlertDialog.Builder(this).setTitle("定位频率").setSingleChoiceItems(labels,atlas.prefs.getInt("mode",1),(d,which)->{
-            atlas.prefs.edit().putInt("mode",which).apply();
-            d.dismiss();
-        }).setNeutralButton("素材来源",(d,b)->sources()).setNegativeButton("关闭",null)
-                .setPositiveButton("地图外观", (d,b) -> appearance()).show();
+        ListView frequency = new ListView(this);
+        frequency.setDivider(null);
+        frequency.setChoiceMode(ListView.CHOICE_MODE_SINGLE);
+        frequency.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_list_item_single_choice, labels));
+        frequency.setItemChecked(atlas.prefs.getInt("mode", 1), true);
+        frequency.setOnItemClickListener((group, view, mode, id) -> {
+            atlas.prefs.edit().putInt("mode", mode).apply();
+            dialog.dismiss();
+        });
+        menu.addView(frequency, row(this, MATCH_PARENT, 156));
+        View divider = new View(this);
+        divider.setBackgroundColor(0xffdce6df);
+        menu.addView(divider, row(this, MATCH_PARENT, 1));
+        setting(menu, R.drawable.ic_route, "地图外观", this::appearance);
+        if (atlas.prefs.getBoolean(PixelSkin.UNLOCKED, false)) {
+            setting(menu, R.drawable.ic_settings_2, "UI 设置", () -> {
+                Dialog editor = new Dialog(this);
+                showPanel(editor, stage, new SkinPanel(this, map, editor::dismiss), SkinPanel.HEIGHT);
+            });
+        }
+        setting(menu, R.drawable.ic_download, "软件更新", () -> new UpdatePanel(this).show());
+        setting(menu, R.drawable.ic_info, "关于", () -> new SourcePanel(this).about());
+        dialog.show();
+    }
+    private void setting(LinearLayout menu, int drawable, String title, Runnable open) {
+        TextView row = label(this, title, 16, GREEN, true);
+        row.setPadding(dp(this, 6), 0, dp(this, 6), 0);
+        row.setCompoundDrawablesWithIntrinsicBounds(icon(this, drawable, GREEN), null, null, null);
+        row.setCompoundDrawablePadding(dp(this, 12));
+        click(row, open);
+        menu.addView(row, row(this, MATCH_PARENT, 48));
     }
     private void appearance() {
         Dialog dialog = new Dialog(this);
@@ -516,9 +648,6 @@ public final class MapActivity extends Activity {
             dialog.dismiss();
         });
         showPanel(dialog, stage, editor.content());
-    }
-    private void sources() {
-        new SourcePanel(this).show();
     }
     private void startOrStop() {
         if (ProjectionService.active()) {
@@ -582,12 +711,17 @@ public final class MapActivity extends Activity {
         authorizing = false;
         Toast.makeText(this, reason, Toast.LENGTH_LONG).show();
     }
+    private void updateStart(boolean active) {
+        showingStop = active;
+        start.setText(active ? "停止定位" : "悬浮定位");
+        start.setBackground(pixelSkin ? PixelSkin.panel(this, active ? PixelSkin.BERRY : PixelSkin.JADE)
+                : bg(this, active ? CORAL : GREEN, 18));
+        start.setCompoundDrawablesWithIntrinsicBounds(icon(this,active?R.drawable.ic_square:R.drawable.ic_scan,Color.WHITE),null,null,null);
+    }
     private void refresh() {
         boolean active = ProjectionService.active();
         status.setText(active ? ProjectionService.state() : "离线浏览");
-        start.setText(active ? "停止定位" : "悬浮定位");
-        start.setBackground(bg(this,active?CORAL:GREEN,18));
-        start.setCompoundDrawablesWithIntrinsicBounds(icon(this,active?R.drawable.ic_square:R.drawable.ic_scan,Color.WHITE),null,null,null);
+        if (showingStop != active) updateStart(active);
         map.update(active ? ProjectionService.location() : null);
     }
     @Override protected void onStart() {
@@ -597,9 +731,19 @@ public final class MapActivity extends Activity {
             return;
         }
         ProjectionService.observer = observer;
+        atlas.trails.checkDailyClear();
+        atlas.trails.watch(trailObserver);
+        trailObserver.run();
+        atlas.prefs.registerOnSharedPreferenceChangeListener(skinListener);
+        applySkin();
         refresh();
     }
     @Override protected void onStop() {
+        if (atlas != null) {
+            atlas.prefs.unregisterOnSharedPreferenceChangeListener(skinListener);
+            atlas.trails.unwatch(trailObserver);
+        }
+        if (easterEgg != null) easterEgg.reset();
         if (ProjectionService.observer == observer) ProjectionService.observer = null;
         super.onStop();
     }

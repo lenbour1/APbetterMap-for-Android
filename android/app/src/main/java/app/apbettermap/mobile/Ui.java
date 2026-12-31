@@ -86,6 +86,9 @@ final class Ui {
         return item;
     }
     static void showPanel(Dialog dialog, View stage, View content) {
+        showPanel(dialog, stage, content, 620);
+    }
+    static void showPanel(Dialog dialog, View stage, View content, int height) {
         Context context = stage.getContext();
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setContentView(content);
@@ -93,7 +96,7 @@ final class Ui {
         window.setBackgroundDrawable(bg(context, PAPER, 18));
         dialog.show();
         Runnable fit = () -> window.setLayout(Math.min(dp(context, 440), Math.round(stage.getWidth() * .94f)),
-                Math.min(dp(context, 620), Math.round(stage.getHeight() * .86f)));
+                Math.min(dp(context, height), Math.round(stage.getHeight() * .86f)));
         View.OnLayoutChangeListener resize = (v,l,t,r,b,ol,ot,or,ob) -> fit.run();
         stage.addOnLayoutChangeListener(resize);
         dialog.setOnDismissListener(d -> stage.removeOnLayoutChangeListener(resize));

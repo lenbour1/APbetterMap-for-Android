@@ -16,7 +16,7 @@ import static app.apbettermap.mobile.Ui.*;
 /** One editor for both the activity and the system overlay. Nothing is persisted until Apply. */
 final class AppearancePanel {
     private static final String[] TABS = {"轨迹", "足迹范围", "引导线", "人物"};
-    private static final String[] SHAPES = {"圆点", "圆环", "十字", "菱形"};
+    private static final String[] SHAPES = {"圆点", "圆环", "十字", "菱形", "箭头"};
     private static final int[] TINT = {0xffbe3636, 0xff138350, 0xff2863c6};
     private final Context context;
     private final Atlas atlas;
@@ -28,7 +28,7 @@ final class AppearancePanel {
     private final ColorWheel wheel;
     private final TextView hex;
     private final View swatch, preview;
-    private MapAppearance draft;
+    private MapAppearance draft, original;
     private int tab;
     private boolean syncing;
 
@@ -36,6 +36,7 @@ final class AppearancePanel {
         this.context = context;
         atlas = Atlas.get(context);
         draft = new MapAppearance(atlas.prefs);
+        original = new MapAppearance(atlas.prefs);
         root = group(context, VERTICAL, PAPER);
         LinearLayout head = group(context, HORIZONTAL, 0);
         int pad = dp(context, 12);
@@ -43,6 +44,7 @@ final class AppearancePanel {
         head.addView(label(context, "地图外观", 18, INK, true), fill(context, 46));
         head.addView(option(context, "恢复默认", false, () -> {
             draft = new MapAppearance();
+            original = null;
             select(tab);
         }), row(context, 80, 46));
         root.addView(head);
@@ -67,7 +69,7 @@ final class AppearancePanel {
         actions.setPadding(gap, gap, gap, gap);
         actions.addView(option(context, "取消", false, close), fill(context, 46));
         actions.addView(option(context, "应用", true, () -> {
-            draft.apply(atlas);
+            draft.apply(atlas, original);
             close.run();
         }), fill(context, 46));
         root.addView(actions);
@@ -135,6 +137,8 @@ final class AppearancePanel {
         }
         body.removeAllViews();
         body.addView(preview, row(context, MATCH_PARENT, 78));
+        if (tab == TRACK) toggle("地图显示轨迹", draft.showLine, value -> draft.showLine = value);
+        if (tab == COVERAGE) toggle("地图显示足迹范围", draft.showCoverage, value -> draft.showCoverage = value);
         if (tab == PLAYER) {
             LinearLayout choices = group(context, HORIZONTAL, 0);
             for (int i = 0; i < SHAPES.length; i++) {
@@ -145,6 +149,7 @@ final class AppearancePanel {
                 }), fill(context, 42));
             }
             body.addView(choices);
+            toggle("短程轨迹预测", draft.predict, value -> draft.predict = value);
         }
         String sizeName = switch (tab) {
             case COVERAGE -> "半径";
@@ -158,6 +163,14 @@ final class AppearancePanel {
             preview.invalidate();
         }));
         if (tab == COVERAGE) {
+            LinearLayout radii = group(context, HORIZONTAL, 0);
+            for (int metres : TrailStore.RADII) {
+                radii.addView(option(context, metres + " 米", false, () -> {
+                    draft.sizes[COVERAGE] = metres;
+                    select(COVERAGE);
+                }), fill(context, 42));
+            }
+            body.addView(radii);
             TextView opacity = label(context, context.getString(R.string.coverage_opacity, draft.areaOpacity), 15, INK, true);
             line(opacity, 106, slider("足迹浓度", 5, 100, draft.areaOpacity, value -> {
                 draft.areaOpacity = value;
@@ -179,6 +192,18 @@ final class AppearancePanel {
         for (int i = 0; i < 3; i++) line(labels[i], 68, rgb[i]);
         color(draft.colors[tab]);
         scroll.scrollTo(0, 0);
+    }
+    private void toggle(String title, boolean value, java.util.function.Consumer<Boolean> update) {
+        Switch control = new Switch(context);
+        control.setText(title);
+        control.setTextColor(INK);
+        control.setTextSize(15);
+        control.setChecked(value);
+        control.setOnCheckedChangeListener((button, checked) -> {
+            update.accept(checked);
+            preview.invalidate();
+        });
+        body.addView(control, row(context, MATCH_PARENT, 44));
     }
     private String sizeText(String title) {
         int size = draft.sizes[tab];
@@ -217,10 +242,10 @@ final class AppearancePanel {
             path.lineTo(mid, h / 2);
             brush.setColor(draft.coverageColor());
             brush.setStrokeWidth((10 + draft.sizes[COVERAGE] * .25f) * density);
-            canvas.drawPath(path, brush);
+            if (draft.showCoverage) canvas.drawPath(path, brush);
             brush.setColor(draft.colors[TRACK]);
             brush.setStrokeWidth(draft.sizes[TRACK] * .1f * density);
-            canvas.drawPath(path, brush);
+            if (draft.showLine) canvas.drawPath(path, brush);
             path.rewind();
             path.moveTo(mid, h / 2);
             path.lineTo(w * .68f, h * .7f);
@@ -229,7 +254,7 @@ final class AppearancePanel {
             brush.setStrokeWidth(draft.sizes[GUIDE] * .1f * density);
             canvas.drawPath(path, brush);
             canvas.drawCircle(w * .9f, h * .28f, 5 * density, brush);
-            draft.drawPlayer(canvas, mid, h / 2, density);
+            draft.drawPlayer(canvas, mid, h / 2, density, 72, w * .18f, -h * .23f);
         }
     }
 }

@@ -41,9 +41,10 @@ public final class ProjectionService extends Service implements MapOverlay.Actio
     private ImageReader reader;
     private Tracker tracker;
     private KiboDetector detector;
-    private ChallengeDetector challenges;
+    private final ChallengeDetector challenges = new ChallengeDetector();
     private boolean hadBadge;
     private final TrailRecorder recorder = new TrailRecorder();
+    private long recorderGeneration;
     private boolean recording;
     private MiniMap.Frame frame;
     private MiniMap.Circle manual;
@@ -70,10 +71,6 @@ public final class ProjectionService extends Service implements MapOverlay.Actio
         ProjectionService service = running.get();
         return service == null ? null : service.current;
     }
-    static void refreshOverlay() {
-        ProjectionService service = running.get();
-        if (service != null) service.overlay.refresh();
-    }
     static void setRecording(boolean enabled) {
         ProjectionService service = running.get();
         if (service != null) service.worker.post(() -> {
@@ -86,13 +83,12 @@ public final class ProjectionService extends Service implements MapOverlay.Actio
         main.post(atlas.trails::flush);
     }
     private void clearBadge() {
-        if (challenges != null) challenges.reset();
+        challenges.reset();
         if (hadBadge) main.post(atlas.trails.special::disconnect);
         hadBadge = false;
     }
 
     private void checkChallenges(long now) {
-        if (challenges == null) return;
         var fix = tracker.fix;
         if (fix == null || !atlas.prefs.getBoolean("autoChallenges",true)) {
             challenges.reset();
@@ -182,11 +178,6 @@ public final class ProjectionService extends Service implements MapOverlay.Actio
             projection.registerCallback(callback,worker);
             tracker = new Tracker(new TerrainMatcher(atlas::open));
             detector = atlas.newDetector();
-            try {
-                challenges = atlas.newChallengeDetector();
-            } catch (IOException missingIcon) {
-                main.post(() -> Toast.makeText(this,"缺少挑战图标，已暂停绿勾识别",Toast.LENGTH_LONG).show());
-            }
             resize(dimensions.x,dimensions.y);
         } catch (IOException e) { fail("定位索引无法加载"); }
         catch (RuntimeException e) { fail("无法启动采集，请重新授权共享"); }
@@ -287,12 +278,19 @@ public final class ProjectionService extends Service implements MapOverlay.Actio
         });
     }
     private void publish(String status, TerrainMatcher.Fix fix) {
+        float heading = fix == null ? Float.NaN : PlayerMotion.readHeading(frame,tracker.readHint());
+        long now = SystemClock.elapsedRealtime();
         main.post(() -> {
             if (ending || running.get() != this) return;
-            if (status.equals(label) && current == fix) return;
+            PlayerMotion motion = atlas.motion;
+            float before = motion.heading;
+            boolean predicted = motion.aheadX != 0 || motion.aheadY != 0;
+            motion.update(fix, heading, now);
+            boolean newFix = current != fix;
+            if (status.equals(label) && !newFix && !predicted && Float.compare(before,motion.heading) == 0) return;
             label = status;
             current = fix;
-            atlas.guide.update(fix);
+            if (newFix) atlas.guide.update(fix);
             overlay.update(label,fix);
             if (observer != null) observer.run();
         });
@@ -310,6 +308,7 @@ public final class ProjectionService extends Service implements MapOverlay.Actio
         if (ending || paused || hidden || reader == null || width < height || base < 200) return;
         if (!Settings.canDrawOverlays(this)) { fail("悬浮窗权限已关闭"); return; }
         long now = SystemClock.elapsedRealtime();
+        long generation = atlas.trails.generation();
         int mode = atlas.prefs.getInt("mode",1);
         int interval = mode==0 ? 1000 : mode==2 ? 250 : 500;
         if (power.isPowerSaveMode() || power.getCurrentThermalStatus() >= PowerManager.THERMAL_STATUS_MODERATE) interval = 1000;
@@ -318,6 +317,7 @@ public final class ProjectionService extends Service implements MapOverlay.Actio
                 if (image == null) {
                     recorder.disconnect();
                     clearBadge();
+                    publish("等待画面",null);
                     worker.postDelayed(tick,interval);
                     return;
                 }
@@ -341,9 +341,13 @@ public final class ProjectionService extends Service implements MapOverlay.Actio
             checkBadges(now);
             checkChallenges(now);
             if (recording) {
+                if (generation != recorderGeneration) {
+                    recorder.disconnect();
+                    recorderGeneration = generation;
+                }
                 TrailRecorder.Segment part = recorder.accept(tracker.fix,now);
                 if (part != null) main.post(() -> {
-                    if (!ending) atlas.trails.add(part);
+                    if (!ending) atlas.trails.add(part, generation);
                 });
             }
             publish(tracker.fix == null ? tracker.state : Atlas.NAMES[tracker.fix.region],tracker.fix);
@@ -360,7 +364,11 @@ public final class ProjectionService extends Service implements MapOverlay.Actio
     @Override public void stop() { stopSelf(); }
     @Override public void onDestroy() {
         ending = true;
-        if (running.get() == this) running.clear();
+        if (running.get() == this) {
+            running.clear();
+            atlas.motion.update(null,Float.NaN,SystemClock.elapsedRealtime());
+            atlas.guide.update(null);
+        }
         atlas.trails.special.disconnect();
         atlas.trails.flush();
         if (overlay != null) overlay.close();

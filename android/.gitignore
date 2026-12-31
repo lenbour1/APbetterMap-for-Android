@@ -9,6 +9,7 @@
 /app/src/main/assets/*
 !/app/src/main/assets/Lucide-LICENSE.txt
 /generated/
+/trail-coverage/target/
 /local.properties
 /out/
 *.zip

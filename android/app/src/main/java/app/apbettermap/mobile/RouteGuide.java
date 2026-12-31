@@ -16,6 +16,9 @@ import app.apbettermap.mobile.RouteFiles.Pack;
 /** One navigation cursor shared by both maps, advanced only by the capture service. */
 final class RouteGuide {
     private static final float REACHED_METRES = 7f;
+    private static final float FINISH_METRES = 14f;
+    private TerrainMatcher.Fix previous;
+    private long previousTime;
     private final SharedPreferences prefs;
     private final Runnable changed;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -73,6 +76,7 @@ final class RouteGuide {
         save();
     }
     private void save() {
+        previous = null;
         prefs.edit().putString("guide.id", id).putInt("guide.part", part)
                 .putInt("guide.next", next).putBoolean("guide.paused", paused).apply();
         changed.run();
@@ -129,18 +133,29 @@ final class RouteGuide {
     }
 
     void update(TerrainMatcher.Fix fix) {
+        update(fix, android.os.SystemClock.elapsedRealtime());
+    }
+    void update(TerrainMatcher.Fix fix, long now) {
         Line line = line();
-        if (line == null || paused || done() || fix == null || fix.score < .47f || fix.region != line.region) return;
+        if (line == null || paused || done() || fix == null || fix.score < .47f || fix.region != line.region) {
+            previous = null;
+            return;
+        }
         float metres = KiboTracker.metresPerPixel(line.region);
         List<PointF> points = line.points;
         int cursor = next;
+        long elapsed = now - previousTime;
+        boolean continuous = previous != null && elapsed > 0 && elapsed <= 2100
+                && fix.near(previous,12 + (int)(elapsed*.075));
         // Consider the immediate segment only. A distant crossing must not finish a loop early.
         float walked = 0;
         while (cursor < points.size() && walked <= 45) {
             PointF target = points.get(cursor);
             double distance = Math.hypot(fix.x - target.x, fix.y - target.y) * metres;
-            boolean hit = distance <= REACHED_METRES;
-            if (!hit && cursor > 0 && cursor + 1 < points.size() && distance <= 36) {
+            boolean last = cursor == points.size()-1;
+            boolean hit = distance <= (last ? FINISH_METRES : REACHED_METRES);
+            if (!hit && continuous && last) hit = crossedFinish(target,fix,metres);
+            if (!hit && continuous && cursor > 0 && !last && distance <= 36) {
                 hit = passed(target, points.get(cursor + 1), fix, metres);
             }
             if (!hit) break;
@@ -148,9 +163,21 @@ final class RouteGuide {
             if (cursor < points.size()) walked += line.metres(cursor - 1, cursor);
         }
         if (cursor != next) move(cursor);
+        previous = fix;
+        previousTime = now;
+    }
+    private boolean crossedFinish(PointF target, TerrainMatcher.Fix fix, float metres) {
+        float dx = fix.x - previous.x, dy = fix.y - previous.y;
+        float length2 = dx*dx + dy*dy;
+        if (length2 == 0) return false;
+        float x = target.x - previous.x, y = target.y - previous.y;
+        float t = (x*dx + y*dy) / length2;
+        return t > 0 && t < 1 && Math.hypot(x - t*dx, y - t*dy)*metres <= FINISH_METRES;
     }
     private boolean passed(PointF a, PointF b, TerrainMatcher.Fix fix, float metres) {
         float dx = b.x - a.x, dy = b.y - a.y;
+        // A return leg can overlap the approach. Only advance while travelling along it.
+        if ((fix.x - previous.x) * dx + (fix.y - previous.y) * dy <= 0) return false;
         float square = dx * dx + dy * dy;
         if (square < .01f) return false;
         float t = ((fix.x - a.x) * dx + (fix.y - a.y) * dy) / square;

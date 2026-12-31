@@ -23,6 +23,8 @@ final class RoutePanel {
     private int request;
     private int shownIndex;
     private boolean libraryVisible;
+    private boolean inBook;
+    private int libraryScroll;
     private TextView liveProgress;
     private final Runnable refresh = this::refreshProgress;
 
@@ -30,7 +32,12 @@ final class RoutePanel {
         this.activity = activity;
         this.map = map;
         guide = Atlas.get(activity).guide;
-        dialog = new Dialog(activity);
+        dialog = new Dialog(activity) {
+            @Override public void cancel() {
+                if (inBook) home();
+                else super.cancel();
+            }
+        };
         content = group(activity, VERTICAL, PAPER);
         int pad = dp(activity, 12);
         content.setPadding(pad, 0, pad, dp(activity, 8));
@@ -59,6 +66,7 @@ final class RoutePanel {
         if (file == null) {
             home();
         } else {
+            inBook = true;
             loading("正在读取路线");
             int serial = request;
             guide.read(() -> {
@@ -98,6 +106,7 @@ final class RoutePanel {
         activity.pickRoute();
     }
     private void home() {
+        inBook = false;
         loading("正在读取路线库");
         int serial = request;
         guide.read(guide.library::list, books -> {
@@ -111,6 +120,10 @@ final class RoutePanel {
             bottom.addView(option(activity, "社区工坊 ↗", false, () ->
                     activity.openLink("https://ok-ap-workshop.longersausage.com/")), fill(activity, 48));
             bottom.addView(option(activity, "导入路线", true, this::pick), fill(activity, 48));
+            int current = request;
+            scroll.post(() -> {
+                if (valid(current)) scroll.scrollTo(0, libraryScroll);
+            });
         }, message -> error(serial, message));
     }
     private void books(List<Entry> entries, boolean presets) {
@@ -126,6 +139,8 @@ final class RoutePanel {
         }
     }
     private void open(Entry entry) {
+        if (libraryVisible) libraryScroll = scroll.getScrollY();
+        inBook = true;
         loading("正在加载路线");
         int serial = request;
         guide.read(() -> guide.library.load(entry.id), pack -> {

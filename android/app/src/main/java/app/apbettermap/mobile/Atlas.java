@@ -21,21 +21,29 @@ import java.util.concurrent.atomic.AtomicReferenceArray;
 final class Atlas {
     static final String[] NAMES = {"新芽山谷", "弗利斯城邦", "夏露露村"};
     static final int WORLD = 8192;
+    static final int TILES_PER_VIEW = 12;
     private static Atlas shared;
     final SharedPreferences prefs;
+    boolean hideDone;
     final TrailStore trails;
     final Bitmap specialIcon;
     final MapPackage files;
     final RouteGuide guide;
+    final PlayerMotion motion = new PlayerMotion();
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Map<String, Layer> legend = new HashMap<>();
-    private final LruCache<Integer, Region> regions = new LruCache<>(2);
+    private final Map<Bitmap, ChallengeDetector.Icon> challengeIcons = new IdentityHashMap<>();
+    // A region can remain visible in the overlay while the activity browses the other two.
+    private final Region[] regions = new Region[NAMES.length];
+    private final Map<Integer,List<Receiver>> regionLoads = new HashMap<>();
     private final AtomicReferenceArray<List<ChallengeDetector.Target>> challenges =
             new AtomicReferenceArray<>(NAMES.length);
-    private final LruCache<String, Bitmap> tiles = new LruCache<>(12);
-    private final Map<String, List<Runnable>> loading = new HashMap<>();
-    private final Set<String> missing = new HashSet<>();
+    // Both visible windows must fit, even when following different regions.
+    private final LruCache<String, Bitmap> tiles = new LruCache<>(2 * TILES_PER_VIEW);
+    private final Map<String, Set<Runnable>> loading = new HashMap<>();
+    private final Set<Runnable> tileWaiters = new HashSet<>();
+    private int tileJobs;
 
     static synchronized Atlas get(Context context) {
         if (shared == null) shared = new Atlas(context.getApplicationContext());
@@ -43,6 +51,7 @@ final class Atlas {
     }
     private Atlas(Context app) {
         prefs = app.getSharedPreferences("atlas", Context.MODE_PRIVATE);
+        hideDone = prefs.getBoolean("hideDone",true);
         files = new MapPackage(app);
         try {
             specialIcon = image("special_kibo.png",false);
@@ -60,12 +69,25 @@ final class Atlas {
         return new KiboDetector(rgb);
     }
 
-    ChallengeDetector newChallengeDetector() throws IOException {
-        Bitmap icon = image("mapnode_playable_01.png",false);
-        int w = icon.getWidth(), h = icon.getHeight();
-        int[] pixels = new int[w*h];
-        icon.getPixels(pixels,0,w,0,0,w,h);
-        return new ChallengeDetector(pixels,w,h);
+    private void prepareChallengeIcons(Map<String, Bitmap> icons) {
+        // Older packages may only have the flag. Use the actual legend variant for each point.
+        for (String name : new String[]{"mapnode_playable_01.png", "mapnode_playable_02.png",
+                "other-play.png", "node_particle01_collection06.png", "altar-part.png"}) {
+            Bitmap icon = icons.get(name);
+            if (icon == null) continue;
+            int w = icon.getWidth(), h = icon.getHeight();
+            if (w * 2 < h || h * 2 < w) continue;
+            int[] pixels = new int[w*h];
+            icon.getPixels(pixels,0,w,0,0,w,h);
+            challengeIcons.put(icon, new ChallengeDetector.Icon(pixels,w,h,name.equals("mapnode_playable_01.png")));
+        }
+    }
+
+    static boolean isChallenge(String layer) {
+        return switch (layer) {
+            case "挑战", "探索挑战", "奇波解谜", "解谜(水)", "解谜(雷)", "解谜(风)", "元素祭坛", "场景玩法" -> true;
+            default -> false;
+        };
     }
 
     List<ChallengeDetector.Target> challenges(int region) {
@@ -217,6 +239,7 @@ final class Atlas {
                 decoded.put(key, new Layer(key, row.optString(3, key), Color.parseColor(row.getString(1)),
                         icon(icons, row.getString(0)), row.getBoolean(2), variants));
             }
+            prepareChallengeIcons(icons);
             legend.putAll(decoded);
         }
         String path = TerrainMatcher.REGIONS[r] + "/";
@@ -227,8 +250,9 @@ final class Atlas {
             JSONArray row = points.getJSONArray(i);
             Layer layer = legend.get(row.getString(2));
             Point p = new Point(r, row, layer, prefs);
-            if (layer.name.equals("挑战") || layer.name.equals("探索挑战")) {
-                targets.add(new ChallengeDetector.Target(p.key,p.x,p.y));
+            if (isChallenge(layer.name)) {
+                ChallengeDetector.Icon icon = challengeIcons.get(p.icon);
+                if (icon != null) targets.add(new ChallengeDetector.Target(p.key,p.x,p.y,icon));
             }
             int cell = (p.y / 256) * 32 + p.x / 256;
             region.cells.computeIfAbsent(cell, ignored -> new ArrayList<>()).add(p);
@@ -254,60 +278,80 @@ final class Atlas {
 
     interface Receiver { void loaded(Region region); }
     void load(int r, Receiver cb) {
-        Region cached = regions.get(r);
+        Region cached = regions[r];
         if (cached != null) {
             cb.loaded(cached);
             return;
         }
+        List<Receiver> clients = regionLoads.computeIfAbsent(r, ignored -> new ArrayList<>());
+        clients.add(cb);
+        if (clients.size() > 1) return;
         io.execute(() -> {
             try {
                 Region parsed = decode(r);
-                main.post(() -> {
-                    if (regions.get(r) == null) {
-                        for (Layer layer : parsed.layers.values()) {
-                            boolean inherited = prefs.getBoolean("filter_" + layer.category, layer.enabled);
-                            parsed.visible.put(layer.name, prefs.getBoolean("filter_" + layer.name, inherited));
-                        }
-                        regions.put(r, parsed);
-                    }
-                    cb.loaded(regions.get(r));
-                });
-            } catch (IOException | JSONException error) {
-                main.post(() -> cb.loaded(null));
+                main.post(() -> finishRegion(r, parsed));
+            } catch (IOException | JSONException | IllegalArgumentException error) {
+                main.post(() -> finishRegion(r, null));
             }
         });
+    }
+    private void finishRegion(int r, Region parsed) {
+        if (parsed != null) {
+            for (Layer layer : parsed.layers.values()) {
+                boolean inherited = prefs.getBoolean("filter_" + layer.category, layer.enabled);
+                parsed.visible.put(layer.name, prefs.getBoolean("filter_" + layer.name, inherited));
+            }
+            regions[r] = parsed;
+        }
+        for (Receiver client : regionLoads.remove(r)) client.loaded(parsed);
     }
 
     void setLayer(String name, boolean visible, SharedPreferences.Editor pending) {
         pending.putBoolean("filter_" + name, visible);
-        for (Region region : regions.snapshot().values()) {
-            if (region.visible.containsKey(name)) region.visible.put(name, visible);
+        for (Region region : regions) {
+            if (region != null && region.visible.containsKey(name)) region.visible.put(name, visible);
         }
     }
 
     Bitmap tile(int region, int x, int y, Runnable redraw) {
         String path = TerrainMatcher.REGIONS[region] + "/" + x + "_" + y + ".webp";
         Bitmap cached = tiles.get(path);
-        if (cached != null || missing.contains(path)) return cached;
-        List<Runnable> pending = loading.get(path);
+        if (cached != null) return cached;
+        Set<Runnable> pending = loading.get(path);
         if (pending != null) {
-            if (!pending.contains(redraw)) pending.add(redraw);
+            pending.add(redraw);
             return null;
         }
-        if (loading.size() >= 12) return null;
-        List<Runnable> clients = new ArrayList<>();
+        if (tileJobs >= TILES_PER_VIEW) {
+            tileWaiters.add(redraw);
+            return null;
+        }
+        tileJobs++;
+        Set<Runnable> clients = new HashSet<>();
         clients.add(redraw);
         loading.put(path, clients);
         io.execute(() -> {
             Bitmap result;
             try { result = image(path, true); } catch (IOException ignored) { result = null; }
             Bitmap decoded = result;
-            main.post(() -> {
-                loading.remove(path);
-                if (decoded != null) tiles.put(path, decoded); else missing.add(path);
-                for (Runnable callback : clients) callback.run();
-            });
+            main.post(() -> finishTile(path, decoded));
         });
         return null;
+    }
+
+    private void finishTile(String path, Bitmap decoded) {
+        tileJobs--;
+        Set<Runnable> ready = new HashSet<>(tileWaiters);
+        tileWaiters.clear();
+        if (decoded == null) {
+            // Debounce transient failures. A redraw requests only tiles still on screen.
+            main.postDelayed(() -> {
+                for (Runnable redraw : loading.remove(path)) redraw.run();
+            }, 3000);
+        } else {
+            tiles.put(path, decoded);
+            ready.addAll(loading.remove(path));
+        }
+        for (Runnable redraw : ready) redraw.run();
     }
 }

@@ -21,4 +21,5 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     androidResources { noCompress += listOf("atlas", "idx") }
+    sourceSets["main"].jniLibs.srcDir("../generated/jniLibs")
 }

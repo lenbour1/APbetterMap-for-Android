@@ -5,16 +5,29 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-/** Matches the flag first, then its lower-right green check, on the capture worker. */
+/** Checks a projected map icon and its lower-right completion badge on the capture worker. */
 final class ChallengeDetector {
+    static final class Icon {
+        private final Template[] sizes = new Template[26];
+        private final float minHeight, maxHeight;
+
+        Icon(int[] pixels, int width, int height, boolean flag) {
+            minHeight = flag ? .21f : .19f;
+            maxHeight = flag ? .28f : .30f;
+            for (int h = 8; h < sizes.length; h++) sizes[h] = new Template(pixels,width,height,h);
+        }
+    }
+
     static final class Target {
         final String key;
         final int x, y;
+        final Icon icon;
 
-        Target(String key, int x, int y) {
+        Target(String key, int x, int y, Icon icon) {
             this.key = key;
             this.x = x;
             this.y = y;
+            this.icon = icon;
         }
     }
 
@@ -35,16 +48,11 @@ final class ChallengeDetector {
             0,0,0,0,0,  60,22,2,57,40,  92,67,73,95,33,  34,95,100,44,4,  0,41,40,5,0
     });
     private static final int CONFIRM = 3;
-    private final Template[] icons = new Template[26];
     private final int[] gray = new int[25];
     private List<Target> targets = Collections.emptyList();
     private int[] counts = new int[0];
     private TerrainMatcher.Fix previous;
     private long lastTime;
-
-    ChallengeDetector(int[] pixels, int width, int height) {
-        for (int h = 8; h < icons.length; h++) icons[h] = new Template(pixels,width,height,h);
-    }
 
     void reset() {
         Arrays.fill(counts,0);
@@ -78,7 +86,7 @@ final class ChallengeDetector {
                 continue;
             }
             if (counts[i] == CONFIRM) continue;
-            if (!matches(frame,ring,fix,point,scale,ring.x+dx,ring.y+dy)) {
+            if (!matches(frame,ring,fix,point,scale,ring.x+dx,ring.y+dy,counts[i] > 0)) {
                 counts[i] = 0;
             } else if (++counts[i] == CONFIRM) {
                 if (confirmed == null) confirmed = new ArrayList<>();
@@ -89,18 +97,19 @@ final class ChallengeDetector {
     }
 
     private boolean matches(MiniMap.Frame frame, MiniMap.Circle ring, TerrainMatcher.Fix fix,
-                            Target target, float scale, float x, float y) {
+                            Target target, float scale, float x, float y, boolean confirming) {
         int search = Math.round(ring.radius * .07f);
         int left = Math.round(x)-search, top = Math.round(y)-search;
         float best = .47f;
         int cx = 0, cy = 0;
-        int start = Math.max(8, Math.round(ring.radius * .21f));
-        int end = Math.min(icons.length-1, Math.round(ring.radius * .28f));
+        Template[] sizes = target.icon.sizes;
+        int start = Math.max(8, Math.round(ring.radius * target.icon.minHeight));
+        int end = Math.min(sizes.length-1, Math.round(ring.radius * target.icon.maxHeight));
         for (int h = start; h <= end; h++) {
-            Template flag = icons[h];
+            Template icon = sizes[h];
             for (int py = top; py <= top + 2*search; py++) {
                 for (int px = left; px <= left + 2*search; px++) {
-                    float score = flag.score(frame,px,py);
+                    float score = icon.score(frame,px,py);
                     if (score > best) {
                         best = score;
                         cx = px;
@@ -110,14 +119,28 @@ final class ChallengeDetector {
             }
         }
         if (cx == 0) return false;
-        // A flag near another projected challenge must have one unambiguous owner.
+        float unit = ring.radius / 58f;
+        if (greenCheck(frame,cx,cy,unit)) return ownsBadge(target, ring, fix, scale, x, y, cx, cy);
+        // Compressed moving frames can round a well-matched icon and its badge one pixel apart.
+        if (!confirming || best < .72f) return false;
+        for (int i = 0; i < 4; i++) {
+            int px = cx + (i == 0 ? -1 : i == 1 ? 1 : 0);
+            int py = cy + (i == 2 ? -1 : i == 3 ? 1 : 0);
+            if (greenCheck(frame,px,py,unit) && ownsBadge(target, ring, fix, scale, x, y, px, py)) return true;
+        }
+        return false;
+    }
+
+    private boolean ownsBadge(Target target, MiniMap.Circle ring, TerrainMatcher.Fix fix,
+                              float scale, float x, float y, int cx, int cy) {
+        // A check between nearby icons must have one unambiguous owner.
         double distance = Math.hypot(cx-x,cy-y);
         for (Target other : targets) {
             if (other == target || Math.abs(other.x-target.x) > 64 || Math.abs(other.y-target.y) > 64) continue;
             float ox = ring.x + (other.x-fix.x)*scale, oy = ring.y + (other.y-fix.y)*scale;
             if (Math.hypot(cx-ox,cy-oy) <= distance + ring.radius*.035f) return false;
         }
-        return greenCheck(frame,cx,cy,ring.radius/58f);
+        return true;
     }
 
     private boolean greenCheck(MiniMap.Frame f, int x, int y, float unit) {
@@ -191,15 +214,13 @@ final class ChallengeDetector {
 
     private static final class Template {
         final int w, h;
-        final int[] patch;
         final float[] weights;
 
         Template(int[] pixels, int width, int height, int size) {
             w = Math.round((float)size*width/height);
             h = size;
-            // Omit the lower-right quadrant so a tick cannot be required by the flag match.
+            // Score the icon independently from any badge in its lower-right quadrant.
             int n = w*(h/2) + (h-h/2)*(w/2);
-            patch = new int[n];
             float[] values = new float[n];
             int i = 0;
             for (int y = 0; y < h; y++) for (int x = 0; x < (y < h/2 ? w : w/2); x++) {
@@ -219,13 +240,21 @@ final class ChallengeDetector {
         float score(MiniMap.Frame frame, int cx, int cy) {
             int left = cx - w/2, top = cy - h/2;
             if (left < 0 || top < 0 || left+w > frame.width || top+h > frame.height) return 0;
-            int i = 0;
+            // Templates are shared by all points and capture sessions. Keep scratch state local.
+            int i = 0, sum = 0, squares = 0;
+            float dot = 0;
             for (int y = 0; y < h; y++) {
                 int row = (top+y)*frame.width+left;
                 int columns = y < h/2 ? w : w/2;
-                for (int x = 0; x < columns; x++) patch[i++] = frame.gray[row+x] & 255;
+                for (int x = 0; x < columns; x++) {
+                    int pixel = frame.gray[row+x] & 255;
+                    dot += weights[i++] * pixel;
+                    sum += pixel;
+                    squares += pixel * pixel;
+                }
             }
-            return correlation(patch,weights);
+            float variance = squares - (float)sum*sum/i;
+            return variance > 16*i ? dot/(float)Math.sqrt(variance) : 0;
         }
     }
 }

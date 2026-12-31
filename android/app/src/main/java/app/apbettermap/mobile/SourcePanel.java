@@ -18,12 +18,30 @@ final class SourcePanel {
         list = group(activity, LinearLayout.VERTICAL, 0);
         list.setPadding(dp(activity, 20), dp(activity, 8), dp(activity, 20), dp(activity, 18));
     }
+    void about() {
+        section("星原随行  v" + UpdatePanel.version(activity));
+        paragraph("《蓝色星原：旅谣》非官方安卓外置地图", list);
+        link("GitHub 仓库", "lenbour1 / APbetterMap-for-Android", UpdatePanel.REPOSITORY);
+        section("致谢");
+        link("KaCarl19 / APbetterMap", "感谢上游作者 KaCarl19 提供坐标系、点位格式和预设路线。本项目是其安卓适配分支。",
+                "https://github.com/KaCarl19/APbetterMap");
+        paragraph("感谢蓝色星原 WIKI、星原档案室、素素地图、故障杭州人、OK-AP 社区路线作者和 Lucide 图标项目。", list);
+        if (Atlas.get(activity).prefs.getBoolean(PixelSkin.UNLOCKED, false)) {
+            paragraph("像素探险的密叶和细枝边框参考了 Re-Logic《泰拉瑞亚》的 Leaf 与 TwigLeaf。", list);
+        }
+        ScrollView scroll = new ScrollView(activity);
+        scroll.addView(list);
+        AlertDialog about = new AlertDialog.Builder(activity).setTitle("关于").setView(scroll)
+                .setNeutralButton("素材来源与致谢", null)
+                .setPositiveButton("关闭", null).show();
+        about.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> new SourcePanel(activity).show());
+    }
     void show() {
         section("项目与适配");
         link("KaCarl19 / APbetterMap", "星原随行的直接上游。电脑版提供地图坐标、点位格式和预设路线。",
                 "https://github.com/KaCarl19/APbetterMap");
-        link("星原随行 · Android 0.3.1", "安卓适配分支，提供本机定位、悬浮地图与跑图引导。",
-                "https://github.com/lenbour1/APbetterMap/tree/main/android");
+        link("星原随行 · Android " + UpdatePanel.version(activity), "安卓适配分支，提供本机定位、悬浮地图与跑图引导。",
+                UpdatePanel.REPOSITORY + "/tree/main/android");
         section("地图与点位");
         link("蓝色星原：旅谣 WIKI", "新芽山谷、弗利斯城邦的底图瓦片。", "https://wiki.biligame.com/ap");
         link("星原档案室", "夏露露村底图、互动点位、点位图标、区域轮廓和地名。", "https://promilia.wiki/");

@@ -42,13 +42,13 @@ final class LayerPanel {
         });
     }
 
-    void show(View stage, MapCanvas map) {
+    void show(View stage) {
         Dialog dialog = new Dialog(activity);
         LinearLayout panel = group(activity, VERTICAL, PAPER);
         LinearLayout heading = group(activity, HORIZONTAL, 0);
         heading.setPadding(dp(activity, 16), 0, dp(activity, 12), 0);
         heading.addView(label(activity, "筛选图层", 19, INK, true), fill(activity, 52));
-        CheckBox hide = check("隐藏已完成", atlas.prefs.getBoolean("hideDone", true));
+        CheckBox hide = check("隐藏已完成", atlas.hideDone);
         heading.addView(hide, row(activity, WRAP_CONTENT, 48));
         panel.addView(heading);
         ScrollView scroll = new ScrollView(activity);
@@ -101,8 +101,8 @@ final class LayerPanel {
                 else changes.putStringSet(types.preference, selected);
             });
             changes.apply();
-            map.setHideDone(hide.isChecked());
-            ProjectionService.refreshOverlay();
+            atlas.hideDone = hide.isChecked();
+            atlas.trails.changed();
             dialog.dismiss();
         }), fill(activity, 48));
         panel.addView(actions);

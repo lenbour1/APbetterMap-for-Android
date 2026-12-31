@@ -1,7 +1,9 @@
 package app.apbettermap.mobile;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Rect;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -15,12 +17,16 @@ import static app.apbettermap.mobile.Ui.dp;
 final class MinimapFrame extends FrameLayout {
     static final int WIDE = 0, SQUARE = 1, ROUND = 2;
     private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint pixels = new Paint(0);
+    private final Rect bounds = new Rect();
+    private Bitmap border;
     private final Paint letters = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path contour = new Path();
     private final Path grips = new Path();
     private final float density;
     private int style;
     private boolean handlesVisible = true;
+    private int theme;
 
     MinimapFrame(Context context) {
         super(context);
@@ -37,8 +43,16 @@ final class MinimapFrame extends FrameLayout {
     }
 
     void setStyle(int value) {
+        if (style == value) return;
         style = value;
         outline(getWidth(),getHeight());
+        invalidate();
+    }
+
+    void setTheme(int value) {
+        if (theme == value) return;
+        theme = value;
+        outline(getWidth(), getHeight());
         invalidate();
     }
 
@@ -65,8 +79,11 @@ final class MinimapFrame extends FrameLayout {
     private void outline(int w, int h) {
         contour.rewind();
         grips.rewind();
+        bounds.set(0, 0, w, h);
+        border = null;
         if (w == 0 || h == 0) return;
-        float inset = density*1.45f;
+        if (theme != PixelSkin.DEFAULT) border = LeafBorder.create(w, h, density, style == ROUND, theme);
+        float inset = density * (border != null ? 6f : 1.45f);
         RectF rect = new RectF(inset,inset,w-inset,h-inset);
         if (style == ROUND) {
             contour.addOval(rect,Path.Direction.CW);
@@ -75,7 +92,7 @@ final class MinimapFrame extends FrameLayout {
             grips.addArc(rect,45-sweep/2,sweep);
             grips.addArc(rect,135-sweep/2,sweep);
         } else {
-            float r = density * (style == WIDE ? 11 : 5);
+            float r = density * (border != null ? 7 : style == WIDE ? 11 : 5);
             contour.addRoundRect(rect,r,r,Path.Direction.CW);
             float pad = 6*density, len = 16*density;
             grips.moveTo(pad,h-pad-len);
@@ -106,10 +123,14 @@ final class MinimapFrame extends FrameLayout {
         canvas.clipPath(contour);
         super.dispatchDraw(canvas);
         canvas.restoreToCount(save);
-        stroke(canvas,contour,0xff142825,2.9f);
-        stroke(canvas,contour,0xffeedeb9,.85f);
+        if (border != null) {
+            canvas.drawBitmap(border, null, bounds, pixels);
+        } else {
+            stroke(canvas,contour,0xff142825,2.9f);
+            stroke(canvas,contour,0xffeedeb9,.85f);
+        }
         if (style != WIDE) {
-            float edge = 11*density;
+            float edge = (border != null ? 17 : 11) * density;
             float x = getWidth()*.5f, y = getHeight()*.5f;
             direction(canvas,"N",x,edge,0xffffd86a);
             direction(canvas,"S",x,getHeight()-edge,Color.WHITE);

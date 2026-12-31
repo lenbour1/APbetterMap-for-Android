@@ -24,12 +24,17 @@ final class MapOverlay {
     private final TextView state;
     private final MapCanvas map;
     private final MinimapFrame frame;
-    private final ImageButton pause, fold;
+    private final ImageButton pause, fold, stop;
     private final Actions actions;
     private final float density;
     private final Runnable hide = () -> showMenu(false);
     private final Runnable refreshNavigation = this::refreshNavigation;
     private final Atlas atlas;
+    private boolean pixelSkin, located;
+    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener skinListener =
+            (preferences, key) -> {
+                if (PixelSkin.ENABLED.equals(key) || PixelSkin.FRAME.equals(key)) applySkin();
+            };
     private LinearLayout navigation;
     private TextView closeSettings;
     private RouteFiles.Line shownLine;
@@ -78,7 +83,8 @@ final class MapOverlay {
         header.addView(state,fill(context,40));
         fold = button(context,R.drawable.ic_minimize_2,"收起地图",DARK,this::fold);
         header.addView(fold,row(context,40,40));
-        header.addView(button(context,R.drawable.ic_square,"停止屏幕共享",CORAL,actions::stop),row(context,40,40));
+        stop = button(context, R.drawable.ic_square, "停止屏幕共享", CORAL, actions::stop);
+        header.addView(stop, row(context, 40, 40));
         panel.addView(header,row(context,MATCH_PARENT,40));
         map = new MapCanvas(context,true);
         map.setAlpha(1f - prefs.getInt("overlayTransparency",0)/100f);
@@ -91,13 +97,12 @@ final class MapOverlay {
         controls = group(context,HORIZONTAL,0);
         controls.addView(button(context,R.drawable.ic_minus,"缩小",DARK,()->map.zoomBy(.8f)),fill(context,40));
         controls.addView(button(context,R.drawable.ic_plus,"放大",DARK,()->map.zoomBy(1.25f)),fill(context,40));
-        controls.addView(button(context,R.drawable.ic_scan,"校准小地图",GREEN,this::openCalibration),fill(context,40));
         pause = button(context,R.drawable.ic_pause,"暂停定位",DARK,this::togglePause);
         controls.addView(pause,fill(context,40));
         controls.addView(button(context,R.drawable.ic_settings_2,"悬浮窗设置",GREEN,this::openSettings),fill(context,40));
         panel.addView(controls,row(context,MATCH_PARENT,40));
         updateBounds();
-        layoutPanel();
+        applySkin();
     }
 
     private void draggable(View target, Runnable click) {
@@ -148,21 +153,42 @@ final class MapOverlay {
         }
     }
 
+    private void applySkin() {
+        int theme = PixelSkin.activeFrame(prefs);
+        pixelSkin = theme != PixelSkin.DEFAULT;
+        frame.setTheme(theme);
+        PixelSkin.toolbar(header, pixelSkin);
+        PixelSkin.toolbar(controls, pixelSkin);
+        if (pixelSkin) stop.setColorFilter(0xffff998e);
+        else {
+            header.setBackground(null);
+            controls.setBackground(null);
+        }
+        state.setCompoundDrawablesWithIntrinsicBounds(icon(context, R.drawable.ic_move,
+                pixelSkin ? PixelSkin.MOSS : GREEN), null, null, null);
+        updateStatusColor();
+        layoutPanel();
+    }
+
+    private void updateStatusColor() {
+        if (pixelSkin) state.setTextColor(located ? PixelSkin.MOSS : PixelSkin.CREAM);
+        else state.setTextColor(located ? GREEN : DARK);
+    }
+
     void show() {
         wm.addView(panel,params);
+        prefs.registerOnSharedPreferenceChangeListener(skinListener);
         atlas.trails.watch(refreshNavigation);
         attached = true;
         scheduleHide();
     }
     void close() {
+        prefs.unregisterOnSharedPreferenceChangeListener(skinListener);
         atlas.trails.unwatch(refreshNavigation);
         panel.removeCallbacks(hide);
         if (attached) wm.removeViewImmediate(panel);
         attached = false;
         if (editor != null) editor.preview.release();
-    }
-    void refresh() {
-        map.setHideDone(prefs.getBoolean("hideDone",true));
     }
     private void updateBounds() {
         if (Build.VERSION.SDK_INT >= 30) {
@@ -202,6 +228,7 @@ final class MapOverlay {
             boolean appearance = !(settings instanceof ScrollView);
             width = dp(context, appearance ? 344 : 284);
             int editorHeight = dp(context, appearance ? 610 : 250);
+            if (settings instanceof SkinPanel) editorHeight = dp(context, SkinPanel.HEIGHT);
             int room = screenHeight - editorHeight;
             preview = !appearance && room >= dp(context,80);
             mapWidth = Math.min(width,Math.min(mapWidth,Math.round(room/aspect())));
@@ -221,8 +248,9 @@ final class MapOverlay {
     }
     private void layoutPanel() {
         boolean chrome = menu || collapsed || editor != null || settings != null;
-        panel.setBackground(chrome ? bg(context,PAPER,16) : null);
-        panel.setClipToOutline(chrome);
+        boolean paper = chrome && (!pixelSkin || editor != null || settings != null);
+        panel.setBackground(paper ? bg(context,PAPER,16) : null);
+        panel.setClipToOutline(paper);
         measurePanel();
         place(Math.round(anchorX*(screenWidth-params.width)),Math.round(anchorY*(screenHeight-params.height)));
         scheduleHide();
@@ -257,7 +285,8 @@ final class MapOverlay {
     }
     void update(String label, TerrainMatcher.Fix position) {
         state.setText(label);
-        state.setTextColor(position == null ? DARK : GREEN);
+        located = position != null;
+        updateStatusColor();
         if (editor == null) map.update(position);
     }
     private void fold() {
@@ -286,11 +315,7 @@ final class MapOverlay {
         closeSettings = close;
         close.setGravity(Gravity.CENTER);
         click(close,() -> {
-            panel.removeView(settings);
-            settings = null;
-            navigation = null;
-            closeSettings = null;
-            shownLine = null;
+            removeSettings();
             showMenu(true);
         });
         title.addView(close,row(context,56,42));
@@ -331,28 +356,40 @@ final class MapOverlay {
         });
         opacity.addView(slider,fill(context,44));
         list.addView(opacity,row(context,MATCH_PARENT,44));
-        TextView appearance = Ui.option(context, "地图外观", false, () -> {
-            panel.removeView(settings);
-            navigation = null;
-            closeSettings = null;
-            shownLine = null;
-            settings = new AppearancePanel(context, () -> {
-                panel.removeView(settings);
-                openSettings();
-            }).content();
-            panel.addView(settings, row(context, MATCH_PARENT, 610));
-            layoutPanel();
-        });
+        LinearLayout editors = group(context, HORIZONTAL, 0);
+        TextView appearance = Ui.option(context, "地图外观", false, () -> openEditor(false));
         appearance.setBackground(bg(context, MINT, 10));
-        list.addView(appearance, row(context, MATCH_PARENT, 44));
+        editors.addView(appearance, fill(context, 44));
+        if (prefs.getBoolean(PixelSkin.UNLOCKED, false)) {
+            editors.addView(Ui.option(context, "UI 设置", false, () -> openEditor(true)), fill(context, 44));
+        }
+        list.addView(editors, row(context, MATCH_PARENT, 44));
+        TextView calibrate = Ui.option(context, "校准小地图", false, this::openCalibration);
+        calibrate.setTextColor(GREEN);
+        list.addView(calibrate, row(context, MATCH_PARENT, 44));
         navigation = group(context, HORIZONTAL, 0);
         navigation.setVisibility(View.GONE);
         list.addView(navigation, row(context, MATCH_PARENT, 44));
         refreshNavigation();
         option(list,"4 秒后隐藏菜单","overlayAutoHide");
-        option(list,"发现特殊奇波时震动","vibrateSpecial");
-        option(list,"自动记录挑战绿勾","autoChallenges");
         panel.addView(settings,row(context,MATCH_PARENT,250));
+        layoutPanel();
+    }
+    private void removeSettings() {
+        panel.removeView(settings);
+        settings = null;
+        navigation = null;
+        closeSettings = null;
+        shownLine = null;
+    }
+    private void openEditor(boolean skin) {
+        removeSettings();
+        Runnable back = () -> {
+            panel.removeView(settings);
+            openSettings();
+        };
+        settings = skin ? new SkinPanel(context, map, back) : new AppearancePanel(context, back).content();
+        panel.addView(settings, row(context, MATCH_PARENT, WRAP_CONTENT));
         layoutPanel();
     }
     private void refreshNavigation() {
@@ -397,6 +434,7 @@ final class MapOverlay {
         list.addView(toggle,row(context,MATCH_PARENT,40));
     }
     private void openCalibration() {
+        removeSettings();
         if (suspended) togglePause();
         editor = new Calibration();
         panel.addView(editor.layout,row(context,MATCH_PARENT,WRAP_CONTENT));
@@ -409,7 +447,7 @@ final class MapOverlay {
         editor.preview.release();
         panel.removeView(editor.layout);
         editor = null;
-        layoutPanel();
+        openSettings();
     }
     void preview(Bitmap image, MiniMap.Circle initial) {
         if (editor != null) editor.preview.show(image, initial);

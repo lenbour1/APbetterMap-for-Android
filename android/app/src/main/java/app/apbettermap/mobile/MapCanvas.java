@@ -13,6 +13,7 @@ final class MapCanvas extends View {
     private final boolean mini;
     private final KiboPins badges;
     private final RouteDrawing route;
+    private final TrailRaster raster = new TrailRaster();
     private final float density;
     private final Paint brush = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final RectF rect = new RectF();
@@ -22,10 +23,16 @@ final class MapCanvas extends View {
     private final GestureDetector gestures;
     private int[] grid = new int[0];
     private int requested = -1;
+    private int loadSerial;
+    private boolean loading;
+    private int retryDelay = 1000;
+    private final Runnable retryLoad = () -> {
+        if (isShown() && requested >= 0 && this.data == null && !loading) load(requested);
+    };
     private float zoom, cx = 4096, cy = 4096;
     private TerrainMatcher.Fix fix;
     private Atlas.Point focus;
-    private boolean follow = true, hideDone, trailOnly, previewRoute;
+    private boolean follow = true, trailOnly, previewRoute;
     private String message = "地图载入中";
     Atlas.Region data;
     Runnable onLoaded;
@@ -43,7 +50,6 @@ final class MapCanvas extends View {
         atlas = Atlas.get(context);
         badges = new KiboPins(atlas,density,mini);
         route = new RouteDrawing(atlas, mini, density);
-        hideDone = atlas.prefs.getBoolean("hideDone", true);
         setClickable(!mini);
         setContentDescription(mini ? "跟随地图" : "双指缩放地图，点按标记查看详情");
         pinch = new ScaleGestureDetector(context, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
@@ -77,15 +83,25 @@ final class MapCanvas extends View {
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         atlas.trails.watch(redraw);
+        if (requested >= 0 && data == null && !loading) post(retryLoad);
     }
     @Override protected void onDetachedFromWindow() {
+        removeCallbacks(retryLoad);
+        raster.clear();
         atlas.trails.unwatch(redraw);
         super.onDetachedFromWindow();
+    }
+    @Override protected void onVisibilityChanged(View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        if (visibility == VISIBLE && requested >= 0 && data == null && !loading && isAttachedToWindow()) {
+            removeCallbacks(retryLoad);
+            postDelayed(retryLoad,retryDelay);
+        }
     }
     private boolean selectAt(float x, float y) {
         if (onPoint == null) return true;
         if (onSpecial != null && data != null && zoom > 0) {
-            var mark = badges.at(boundX(x),boundY(y),zoom,data.index,hideDone);
+            var mark = badges.at(boundX(x),boundY(y),zoom,data.index,atlas.hideDone);
             if (mark != null) {
                 onSpecial.select(mark);
                 return true;
@@ -124,7 +140,11 @@ final class MapCanvas extends View {
         load(region);
     }
     void load(int region) {
-        if (region == requested && data != null) return;
+        if (region == requested && (data != null || loading)) return;
+        removeCallbacks(retryLoad);
+        if (region != requested) retryDelay = 1000;
+        loading = true;
+        int serial = ++loadSerial;
         requested = region;
         message = "地图载入中";
         data = null;
@@ -132,10 +152,15 @@ final class MapCanvas extends View {
         focus = null;
         invalidate();
         atlas.load(region, d -> {
-            if (requested != region) return;
+            if (loadSerial != serial) return;
+            loading = false;
             data = d;
-            if (d == null) message = "地图读取失败，请检查安装包";
-            else {
+            if (d == null) {
+                message = "地图读取失败，正在重试";
+                postDelayed(retryLoad,retryDelay);
+                retryDelay = Math.min(30000,retryDelay*2);
+            } else {
+                retryDelay = 1000;
                 reset();
                 if (follow && fix != null && fix.region == region) follow();
                 if (previewRoute) fitRoute();
@@ -246,7 +271,6 @@ final class MapCanvas extends View {
         }
     }
     void clearSelection() { focus = null; invalidate(); }
-    void setHideDone(boolean hide) { hideDone = hide; invalidate(); }
     void update(TerrainMatcher.Fix position) {
         fix = position;
         if (position != null && follow) follow();
@@ -281,7 +305,7 @@ final class MapCanvas extends View {
         canvas.drawBitmap(data.preview, null, rect, brush);
         int x0 = Math.max(start, boundX(0))/1024, x1 = Math.min(end-1, boundX(width))/1024;
         int y0 = Math.max(start, boundY(0))/1024, y1 = Math.min(end-1, boundY(height))/1024;
-        if (data.index != 2 && zoom > .17f && (x1-x0+1)*(y1-y0+1) <= 12) {
+        if (data.index != 2 && zoom > .17f && (x1-x0+1)*(y1-y0+1) <= Atlas.TILES_PER_VIEW) {
             for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) {
                 Bitmap tile = atlas.tile(data.index, x, y, redraw);
                 if (tile == null) continue;
@@ -291,8 +315,7 @@ final class MapCanvas extends View {
         }
         TrailStore trails = atlas.trails;
         TrailStore.Layer layer = trails.layer(data.index);
-        if (layer != null) layer.draw(canvas,sx(0),sy(0),zoom,density,
-                trailOnly || trails.showLine,trailOnly || trails.showCoverage,trails.style);
+        if (layer != null) layer.draw(canvas,sx(0),sy(0),zoom,density,trails.style,raster);
         if (!trailOnly) {
             route.path(canvas, data.index, sx(0), sy(0), zoom);
             drawPoints(canvas,width,height);
@@ -301,9 +324,11 @@ final class MapCanvas extends View {
                     insets == null ? 0 : insets.getSystemWindowInsetTop());
         }
         if (fix != null && fix.region == data.index) {
-            trails.style.drawPlayer(canvas, sx(fix.x), sy(fix.y), density);
+            PlayerMotion motion = atlas.motion;
+            trails.style.drawPlayer(canvas, sx(fix.x), sy(fix.y), density, motion.heading,
+                    motion.aheadX * zoom, motion.aheadY * zoom);
         }
-        badges.draw(canvas,data.index,sx(0),sy(0),zoom,hideDone);
+        badges.draw(canvas,data.index,sx(0),sy(0),zoom,atlas.hideDone);
     }
     private void drawPoints(Canvas canvas, int width, int height) {
         int margin = (int) (24 * density);
@@ -321,7 +346,7 @@ final class MapCanvas extends View {
                 if (p == focus || !p.matchesType || !Boolean.TRUE.equals(data.visible.get(p.layer.name))) continue;
                 float px = sx(p.x), py = sy(p.y);
                 if (px < -size/2 || py < -size/2 || px > width+size/2 || py > height+size/2) continue;
-                if (hideDone && p.done()) continue;
+                if (atlas.hideDone && p.done()) continue;
                 int gridId = 1 + Math.round(px/size) + (1 + Math.round(py/size))*columns;
                 if (overlaps(p,gridId,columns,size)) continue;
                 pins.add(p);

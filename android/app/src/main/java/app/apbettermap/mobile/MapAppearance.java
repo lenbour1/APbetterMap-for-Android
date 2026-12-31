@@ -16,7 +16,9 @@ final class MapAppearance {
     final int[] colors = {0xffffd66b, 0xff37e6cc, 0xff47ccff, 0xff008b83};
     // Line widths in tenths of a dp, footprint radius in metres, cursor diameter in dp.
     final int[] sizes = {24, 35, 32, 16};
-    int shape;
+    static final int ARROW = 4;
+    int shape = ARROW;
+    boolean showLine = true, showCoverage = true, predict = true;
     int areaOpacity = 47;
     private final Paint ink = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path outline = new Path();
@@ -27,17 +29,27 @@ final class MapAppearance {
             colors[i] = prefs.getInt(KEYS[i] + "Color", colors[i]) | 0xff000000;
             sizes[i] = Math.max(MIN[i], Math.min(MAX[i], prefs.getInt(SIZES[i], sizes[i])));
         }
-        shape = Math.max(0, Math.min(3, prefs.getInt("playerShape", 0)));
+        shape = Math.max(0, Math.min(ARROW, prefs.getInt("playerShape", ARROW)));
+        showLine = prefs.getBoolean("showLine",true);
+        showCoverage = prefs.getBoolean("showCoverage",true);
+        predict = prefs.getBoolean("predictMotion",true);
         areaOpacity = Math.max(5, Math.min(100, prefs.getInt("coverageOpacity", areaOpacity)));
     }
 
-    void apply(Atlas atlas) {
+    void apply(Atlas atlas, MapAppearance original) {
+        // Another window may have saved unrelated settings while the editor was open.
         SharedPreferences.Editor edit = atlas.prefs.edit();
         for (int i = 0; i < KEYS.length; i++) {
-            edit.putInt(KEYS[i] + "Color", colors[i]).putInt(SIZES[i], sizes[i]);
+            if (original == null || colors[i] != original.colors[i]) edit.putInt(KEYS[i] + "Color", colors[i]);
+            if (original == null || sizes[i] != original.sizes[i]) edit.putInt(SIZES[i], sizes[i]);
         }
-        edit.putInt("playerShape", shape).putInt("coverageOpacity", areaOpacity).apply();
-        atlas.trails.style = this;
+        if (original == null || shape != original.shape) edit.putInt("playerShape", shape);
+        if (original == null || areaOpacity != original.areaOpacity) edit.putInt("coverageOpacity", areaOpacity);
+        if (original == null || showLine != original.showLine) edit.putBoolean("showLine",showLine);
+        if (original == null || showCoverage != original.showCoverage) edit.putBoolean("showCoverage",showCoverage);
+        if (original == null || predict != original.predict) edit.putBoolean("predictMotion",predict);
+        edit.apply();
+        atlas.trails.style = new MapAppearance(atlas.prefs);
         atlas.trails.changed();
     }
 
@@ -45,17 +57,36 @@ final class MapAppearance {
         return (colors[COVERAGE] & 0x00ffffff) | (Math.round(areaOpacity * 2.55f) << 24);
     }
 
-    void drawPlayer(Canvas canvas, float x, float y, float density) {
+    void drawPlayer(Canvas canvas, float x, float y, float density, float heading, float aheadX, float aheadY) {
         float r = sizes[PLAYER] * density / 2;
         int color = colors[PLAYER];
         ink.setStyle(Paint.Style.FILL);
         ink.setColor(color);
+        if (predict && (aheadX != 0 || aheadY != 0)) {
+            for (int i = 1; i <= 3; i++) {
+                ink.setAlpha(248 - 42 * i);
+                canvas.drawCircle(x + i * aheadX / 3, y + i * aheadY / 3, (3f - i * .4f) * density, ink);
+            }
+        }
         ink.setAlpha(94);
         canvas.drawCircle(x, y, 1.9f * r, ink);
         ink.setStrokeJoin(Paint.Join.ROUND);
         ink.setStrokeCap(Paint.Cap.ROUND);
         outline.rewind();
-        switch (shape) {
+        int symbol = shape == ARROW && !Float.isFinite(heading) ? 0 : shape;
+        boolean arrow = symbol == ARROW;
+        if (arrow) {
+            canvas.save();
+            canvas.rotate(heading, x, y);
+        }
+        switch (symbol) {
+            case ARROW -> {
+                outline.moveTo(x, y - r * 1.25f);
+                outline.lineTo(x + r * .88f, y + r);
+                outline.lineTo(x, y + r * .54f);
+                outline.lineTo(x - r * .88f, y + r);
+                outline.close();
+            }
             case 1 -> outline.addCircle(x, y, r * .85f, Path.Direction.CW);
             case 2 -> {
                 outline.moveTo(x - r, y);
@@ -82,5 +113,6 @@ final class MapAppearance {
         ink.setStrokeWidth(r * .36f);
         if (!stroke) ink.setStyle(Paint.Style.FILL);
         canvas.drawPath(outline, ink);
+        if (arrow) canvas.restore();
     }
 }
