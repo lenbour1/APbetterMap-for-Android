@@ -3,7 +3,7 @@
 >
 > ## 年前赶工做出来了，~~也算是49年入国（哭笑）~~，欢迎各位来玩，闲聊游戏群：
 >
-> <font color="red"># 828947560</font>
+> # <font color="red"> 828947560</font>
 >
 
 **[下载 Android v0.3.1 APK](https://github.com/lenbour1/APbetterMap/releases/download/android-v0.3.1/APbetterMap-Android-v0.3.1.apk)** · [发布说明](https://github.com/lenbour1/APbetterMap/releases/tag/android-v0.3.1) · [制作个人地图包](android/README.md#准备个人地图包) · [地图接口与示例](android/MAP-API.md)
