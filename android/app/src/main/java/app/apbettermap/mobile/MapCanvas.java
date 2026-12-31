@@ -19,6 +19,7 @@ final class MapCanvas extends View {
     private final RectF rect = new RectF();
     private final List<Atlas.Point> pins = new ArrayList<>();
     private final Runnable redraw = this::postInvalidateOnAnimation;
+    private final Runnable tracking = this::refreshTracking;
     private final ScaleGestureDetector pinch;
     private final GestureDetector gestures;
     private int[] grid = new int[0];
@@ -83,12 +84,16 @@ final class MapCanvas extends View {
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         atlas.trails.watch(redraw);
+        atlas.tracking.watch(tracking);
+        if (atlas.tracking.active) tracking.run();
         if (requested >= 0 && data == null && !loading) post(retryLoad);
     }
+    private void refreshTracking() { update(atlas.tracking.fix); }
     @Override protected void onDetachedFromWindow() {
         removeCallbacks(retryLoad);
         raster.clear();
         atlas.trails.unwatch(redraw);
+        atlas.tracking.unwatch(tracking);
         super.onDetachedFromWindow();
     }
     @Override protected void onVisibilityChanged(View changedView, int visibility) {

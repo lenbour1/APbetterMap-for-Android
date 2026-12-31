@@ -6,8 +6,9 @@ final class Tracker {
     private MiniMap.Circle circle, knownRing;
     private TerrainMatcher.Fix last;
     private long lastTime, nextFull, nextDetect;
-    private int staticSamples, lost;
+    private int lost, usable, samples;
     private byte[] prior;
+    private boolean[] priorOccluded;
     String state = "等待小地图";
     TerrainMatcher.Fix fix;
     int nextDelay;
@@ -22,24 +23,35 @@ final class Tracker {
         circle = knownRing = null;
         fix = last = null;
         lastTime = nextFull = nextDetect = 0;
-        staticSamples = lost = 0;
+        lost = usable = samples = 0;
         prior = null;
+        priorOccluded = null;
     }
     private boolean unchanged(MiniMap.Frame frame, MiniMap.Circle c) {
         boolean ready = prior != null && prior.length == frame.gray.length;
-        if (!ready) prior = new byte[frame.gray.length];
+        if (!ready) {
+            prior = new byte[frame.gray.length];
+            priorOccluded = new boolean[frame.gray.length];
+        }
         int change = 0, count = 0;
+        usable = samples = 0;
         int extent = Math.round(c.radius * .68f);
         for (int dy = -extent; dy <= extent; dy += 3) {
             for (int dx = -extent; dx <= extent; dx += 3) {
                 if (dx*dx + dy*dy < c.radius*c.radius*.1f) continue;
                 int p = (Math.round(c.y) + dy) * frame.width + Math.round(c.x) + dx;
-                change += Math.abs((frame.gray[p]&255) - (prior[p]&255));
+                boolean masked = frame.occluded[p] || priorOccluded[p];
+                int difference = Math.abs((frame.gray[p]&255) - (prior[p]&255));
                 prior[p] = frame.gray[p];
+                priorOccluded[p] = frame.occluded[p];
+                samples++;
+                if (!frame.occluded[p]) usable++;
+                if (masked) continue;
+                change += difference;
                 count++;
             }
         }
-        return ready && change < count * 1.15;
+        return ready && count >= 80 && count >= samples*.35f && change < count * 1.15;
     }
 
     void step(MiniMap.Frame frame, int base, MiniMap.Circle manual, long now, int interval) {
@@ -66,10 +78,9 @@ final class Tracker {
             return;
         }
         boolean same = unchanged(frame,circle);
-        staticSamples = same ? staticSamples + 1 : 0;
         long elapsed = now - lastTime;
         if (locked && same) {
-            if (staticSamples >= 3) nextDelay = Math.max(1000,interval);
+            // Reuse terrain work while continuing to read the arrow at the chosen rate.
             if (elapsed < 4000) {
                 fix = last;
                 return;
@@ -93,7 +104,7 @@ final class Tracker {
             lastTime = now;
             lost = 0;
         } else {
-            state = lost >= 3 ? "请校准小地图" : "搜索位置中";
+            state = usable < samples*.45f ? "小地图遮挡较多" : lost >= 3 ? "地形不足，等待恢复" : "搜索位置中";
             lost++;
             nextDelay = Math.max(interval,500);
         }

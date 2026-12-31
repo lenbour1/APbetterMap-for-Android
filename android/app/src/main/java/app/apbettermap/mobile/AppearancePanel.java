@@ -123,7 +123,7 @@ final class AppearancePanel {
         syncing = false;
         wheel.setColor(value);
         hex.setText(String.format(Locale.ROOT, "#%06X", value & 0xffffff));
-        swatch.setBackground(bg(context, value, 12));
+        swatch.setBackground(solid(context,value,12));
         preview.invalidate();
     }
 
@@ -133,7 +133,7 @@ final class AppearancePanel {
             boolean chosen = i == which;
             tabs[i].setSelected(chosen);
             tabs[i].setBackground(bg(context, chosen ? GREEN : MINT, 10));
-            tabs[i].setTextColor(chosen ? Color.WHITE : DARK);
+            tabs[i].setTextColor(chosen ? Color.WHITE : text(context,DARK));
         }
         body.removeAllViews();
         body.addView(preview, row(context, MATCH_PARENT, 78));
@@ -162,6 +162,16 @@ final class AppearancePanel {
             size.setText(sizeText(sizeName));
             preview.invalidate();
         }));
+        if (tab == GUIDE) {
+            TextView radius = label(context,context.getString(R.string.finish_radius,draft.finishRadius),15,INK,true);
+            line(radius,126,slider("段尾到达半径",MIN_FINISH,MAX_FINISH,draft.finishRadius,value -> {
+                draft.finishRadius = value;
+                radius.setText(context.getString(R.string.finish_radius,value));
+                preview.invalidate();
+            }));
+            body.addView(label(context,"终点光圈与实际到达判定使用同一半径",14,INK,false),
+                    row(context,MATCH_PARENT,40));
+        }
         if (tab == COVERAGE) {
             LinearLayout radii = group(context, HORIZONTAL, 0);
             for (int metres : TrailStore.RADII) {
@@ -192,11 +202,12 @@ final class AppearancePanel {
         for (int i = 0; i < 3; i++) line(labels[i], 68, rgb[i]);
         color(draft.colors[tab]);
         scroll.scrollTo(0, 0);
+        controls(root);
     }
     private void toggle(String title, boolean value, java.util.function.Consumer<Boolean> update) {
         Switch control = new Switch(context);
         control.setText(title);
-        control.setTextColor(INK);
+        control.setTextColor(text(context,INK));
         control.setTextSize(15);
         control.setChecked(value);
         control.setOnCheckedChangeListener((button, checked) -> {
@@ -253,7 +264,7 @@ final class AppearancePanel {
             brush.setColor(draft.colors[GUIDE]);
             brush.setStrokeWidth(draft.sizes[GUIDE] * .1f * density);
             canvas.drawPath(path, brush);
-            canvas.drawCircle(w * .9f, h * .28f, 5 * density, brush);
+            canvas.drawCircle(w * .9f,h * .28f,(4+draft.finishRadius*.3f)*density,brush);
             draft.drawPlayer(canvas, mid, h / 2, density, 72, w * .18f, -h * .23f);
         }
     }

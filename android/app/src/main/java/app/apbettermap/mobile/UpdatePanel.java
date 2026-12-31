@@ -77,7 +77,7 @@ final class UpdatePanel {
             prefs.edit().putBoolean("mirror", mirror).apply();
             reset();
         });
-        AlertDialog dialog = new AlertDialog.Builder(activity).setTitle("软件更新").setView(scroll)
+        AlertDialog dialog = alert(activity).setTitle("软件更新").setView(scroll)
                 .setNeutralButton("发布记录", (d, b) -> activity.openLink(REPOSITORY + "/releases"))
                 .setPositiveButton("关闭", null).create();
         dialog.setOnDismissListener(d -> request++);
@@ -88,7 +88,8 @@ final class UpdatePanel {
         RadioButton button = new RadioButton(activity);
         button.setText(name);
         button.setTextSize(16);
-        button.setTextColor(INK);
+        button.setTextColor(text(activity,INK));
+        control(button);
         group.addView(button, MATCH_PARENT, dp(activity, 48));
         return button;
     }

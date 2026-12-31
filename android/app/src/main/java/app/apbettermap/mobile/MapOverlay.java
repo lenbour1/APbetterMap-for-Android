@@ -29,6 +29,7 @@ final class MapOverlay {
     private final float density;
     private final Runnable hide = () -> showMenu(false);
     private final Runnable refreshNavigation = this::refreshNavigation;
+    private final Runnable refreshTracking = this::refreshTracking;
     private final Atlas atlas;
     private boolean pixelSkin, located;
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener skinListener =
@@ -83,13 +84,13 @@ final class MapOverlay {
         header.addView(state,fill(context,40));
         fold = button(context,R.drawable.ic_minimize_2,"收起地图",DARK,this::fold);
         header.addView(fold,row(context,40,40));
-        stop = button(context, R.drawable.ic_square, "停止屏幕共享", CORAL, actions::stop);
+        stop = button(context, R.drawable.ic_x, "结束屏幕共享", CORAL, actions::stop);
         header.addView(stop, row(context, 40, 40));
         panel.addView(header,row(context,MATCH_PARENT,40));
         map = new MapCanvas(context,true);
-        map.setAlpha(1f - prefs.getInt("overlayTransparency",0)/100f);
         map.load(region);
         frame = new MinimapFrame(context);
+        frame.setAlpha(1f-Math.max(0,Math.min(80,prefs.getInt("overlayTransparency",0)))/100f);
         frame.setStyle(style);
         frame.addView(map, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
         draggable(frame, () -> showMenu(!menu));
@@ -159,7 +160,7 @@ final class MapOverlay {
         frame.setTheme(theme);
         PixelSkin.toolbar(header, pixelSkin);
         PixelSkin.toolbar(controls, pixelSkin);
-        if (pixelSkin) stop.setColorFilter(0xffff998e);
+        if (pixelSkin) stop.setColorFilter(PixelSkin.ROSE);
         else {
             header.setBackground(null);
             controls.setBackground(null);
@@ -179,12 +180,15 @@ final class MapOverlay {
         wm.addView(panel,params);
         prefs.registerOnSharedPreferenceChangeListener(skinListener);
         atlas.trails.watch(refreshNavigation);
+        atlas.tracking.watch(refreshTracking);
+        refreshTracking();
         attached = true;
         scheduleHide();
     }
     void close() {
         prefs.unregisterOnSharedPreferenceChangeListener(skinListener);
         atlas.trails.unwatch(refreshNavigation);
+        atlas.tracking.unwatch(refreshTracking);
         panel.removeCallbacks(hide);
         if (attached) wm.removeViewImmediate(panel);
         attached = false;
@@ -227,7 +231,7 @@ final class MapOverlay {
         if (settings != null) {
             boolean appearance = !(settings instanceof ScrollView);
             width = dp(context, appearance ? 344 : 284);
-            int editorHeight = dp(context, appearance ? 610 : 250);
+            int editorHeight = dp(context, appearance ? 610 : 414);
             if (settings instanceof SkinPanel) editorHeight = dp(context, SkinPanel.HEIGHT);
             int room = screenHeight - editorHeight;
             preview = !appearance && room >= dp(context,80);
@@ -289,6 +293,11 @@ final class MapOverlay {
         updateStatusColor();
         if (editor == null) map.update(position);
     }
+    private void refreshTracking() {
+        state.setText(atlas.tracking.status);
+        located = atlas.tracking.fix != null;
+        updateStatusColor();
+    }
     private void fold() {
         collapsed = !collapsed;
         fold.setImageDrawable(icon(context,collapsed?R.drawable.ic_maximize_2:R.drawable.ic_minimize_2,DARK));
@@ -349,13 +358,14 @@ final class MapOverlay {
             @Override public void onStartTrackingTouch(SeekBar view) { }
             @Override public void onStopTrackingTouch(SeekBar view) { }
             @Override public void onProgressChanged(SeekBar view, int progress, boolean user) {
-                map.setAlpha(1f-progress/100f);
+                frame.setAlpha(1f-progress/100f);
                 amount.setText(context.getString(R.string.transparency,progress));
                 prefs.edit().putInt("overlayTransparency",progress).apply();
             }
         });
         opacity.addView(slider,fill(context,44));
         list.addView(opacity,row(context,MATCH_PARENT,44));
+        list.addView(new SamplingControl(context),row(context,MATCH_PARENT,WRAP_CONTENT));
         LinearLayout editors = group(context, HORIZONTAL, 0);
         TextView appearance = Ui.option(context, "地图外观", false, () -> openEditor(false));
         appearance.setBackground(bg(context, MINT, 10));
@@ -365,14 +375,15 @@ final class MapOverlay {
         }
         list.addView(editors, row(context, MATCH_PARENT, 44));
         TextView calibrate = Ui.option(context, "校准小地图", false, this::openCalibration);
-        calibrate.setTextColor(GREEN);
+        calibrate.setTextColor(text(context,GREEN));
         list.addView(calibrate, row(context, MATCH_PARENT, 44));
         navigation = group(context, HORIZONTAL, 0);
         navigation.setVisibility(View.GONE);
         list.addView(navigation, row(context, MATCH_PARENT, 44));
         refreshNavigation();
         option(list,"4 秒后隐藏菜单","overlayAutoHide");
-        panel.addView(settings,row(context,MATCH_PARENT,250));
+        controls(list);
+        panel.addView(settings,row(context,MATCH_PARENT,414));
         layoutPanel();
     }
     private void removeSettings() {
@@ -421,13 +432,13 @@ final class MapOverlay {
             TextView option = (TextView)choices.getChildAt(i);
             option.setSelected(i == style);
             option.setBackground(bg(context,i == style ? GREEN : PAPER,10));
-            option.setTextColor(i == style ? Color.WHITE : DARK);
+            option.setTextColor(i == style ? Color.WHITE : text(context,DARK));
         }
     }
     private void option(LinearLayout list, String title, String key) {
         Switch toggle = new Switch(context);
         toggle.setText(title);
-        toggle.setTextColor(INK);
+        toggle.setTextColor(text(context,INK));
         toggle.setTextSize(15);
         toggle.setChecked(prefs.getBoolean(key,true));
         toggle.setOnCheckedChangeListener((button,checked) -> prefs.edit().putBoolean(key,checked).apply());
@@ -435,9 +446,9 @@ final class MapOverlay {
     }
     private void openCalibration() {
         removeSettings();
-        if (suspended) togglePause();
         editor = new Calibration();
         panel.addView(editor.layout,row(context,MATCH_PARENT,WRAP_CONTENT));
+        Ui.controls(editor.layout);
         layoutPanel();
         place(screenWidth-params.width,0);
         actions.calibration(true);
@@ -451,6 +462,7 @@ final class MapOverlay {
     }
     void preview(Bitmap image, MiniMap.Circle initial) {
         if (editor != null) editor.preview.show(image, initial);
+        else image.recycle();
     }
     private final class Calibration {
         final LinearLayout layout = group(context,VERTICAL,0);
@@ -507,7 +519,7 @@ final class MapOverlay {
             slop = ViewConfiguration.get(c).getScaledTouchSlop();
         }
         void show(Bitmap image, MiniMap.Circle initial) {
-            if (bitmap != null) return;
+            if (bitmap != null) { image.recycle(); return; }
             bitmap = image;
             // The ring uses raw capture pixels regardless of the window's display density.
             bitmap.setDensity(Bitmap.DENSITY_NONE);

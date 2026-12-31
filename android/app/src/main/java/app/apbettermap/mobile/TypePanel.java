@@ -45,8 +45,8 @@ final class TypePanel extends BaseAdapter {
             EditText query = new EditText(activity);
             query.setSingleLine(true);
             query.setTextSize(16);
-            query.setTextColor(INK);
-            query.setHintTextColor(DARK);
+            query.setTextColor(text(activity,INK));
+            query.setHintTextColor(text(activity,DARK));
             query.setHint("搜索名称");
             query.setContentDescription("筛选名称");
             query.setPadding(pad, 0, pad, 0);
@@ -114,9 +114,9 @@ final class TypePanel extends BaseAdapter {
             CheckBox box = new CheckBox(activity);
             box.setFocusable(false);
             box.setClickable(false);
-            box.setTextColor(INK);
+            box.setTextColor(text(activity,INK));
             box.setTextSize(15);
-            box.setButtonTintList(ColorStateList.valueOf(GREEN));
+            control(box);
             row.addView(box, fill(activity, WRAP_CONTENT));
             TextView amount = label(activity, "", 15, DARK, false);
             amount.setPadding(dp(activity, 4), 0, dp(activity, 8), 0);

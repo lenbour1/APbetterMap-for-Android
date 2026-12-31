@@ -213,7 +213,7 @@ final class RoutePanel {
             guide.stop();
             dialog.dismiss();
         });
-        end.setTextColor(CORAL);
+        end.setTextColor(text(activity,CORAL));
         actions.addView(end, fill(activity, 46));
         list.addView(actions);
     }

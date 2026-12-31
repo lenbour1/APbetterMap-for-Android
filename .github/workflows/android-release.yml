@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          fetch-tags: true
+          fetch-depth: 0
           persist-credentials: false
       - name: Verify the APK against its tag and SHA256SUMS
         id: package
@@ -29,7 +29,7 @@ jobs:
           read -r checksum apk < SHA256SUMS
           [[ "$apk" =~ ^APbetterMap-Android-(v[0-9]+\.[0-9]+\.[0-9]+)\.apk$ ]]
           version="${BASH_REMATCH[1]}"
-          git diff --exit-code "refs/tags/android-$version" HEAD -- "$apk" SHA256SUMS
+          git -C "$GITHUB_WORKSPACE" diff --exit-code "refs/tags/android-$version" HEAD -- "android/downloads/$apk" android/downloads/SHA256SUMS
           digest="$(sha256sum "$apk" | cut -d ' ' -f 1)"
           if [[ "$checksum" != "$digest" ]]; then
             echo "SHA256SUMS does not match $apk" >&2

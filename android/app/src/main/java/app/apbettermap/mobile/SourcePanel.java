@@ -31,7 +31,7 @@ final class SourcePanel {
         }
         ScrollView scroll = new ScrollView(activity);
         scroll.addView(list);
-        AlertDialog about = new AlertDialog.Builder(activity).setTitle("关于").setView(scroll)
+        AlertDialog about = alert(activity).setTitle("关于").setView(scroll)
                 .setNeutralButton("素材来源与致谢", null)
                 .setPositiveButton("关闭", null).show();
         about.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> new SourcePanel(activity).show());
@@ -60,7 +60,7 @@ final class SourcePanel {
         disclosure("Lucide 图标许可", "Lucide-LICENSE.txt");
         ScrollView scroll = new ScrollView(activity);
         scroll.addView(list);
-        new AlertDialog.Builder(activity).setTitle("素材来源与致谢").setView(scroll)
+        alert(activity).setTitle("素材来源与致谢").setView(scroll)
                 .setPositiveButton("关闭", null).show();
     }
     private void section(String title) {

@@ -4,6 +4,9 @@
     <string name="release_download">下载公开版 v%1$s</string>
     <string name="transparency">透明度 %1$d%%</string>
     <string name="coverage_opacity">浓度 %1$d%%</string>
+    <string name="finish_radius">段尾半径 %1$d 米</string>
+    <string name="sampling_rate">采样更新频率　%1$d 次/秒</string>
+    <string name="sampling_effective">当前约 %1$s 次/秒%2$s</string>
     <string name="rgb_channel">%1$c\u2003%2$d</string>
     <string name="layer_count">%1$d/%2$d</string>
     <string name="atlas_failed">导入失败，请选择完整的个人地图 ZIP 包并检查可用空间。</string>

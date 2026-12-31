@@ -113,8 +113,8 @@ final class LayerPanel {
         CheckBox box = new CheckBox(activity);
         box.setText(text);
         box.setTextSize(15);
-        box.setTextColor(INK);
-        box.setButtonTintList(ColorStateList.valueOf(GREEN));
+        box.setTextColor(text(activity,INK));
+        control(box);
         box.setChecked(checked);
         return box;
     }
@@ -131,7 +131,7 @@ final class LayerPanel {
         Atlas.Layer layer = region.layers.get(key);
         ImageView icon = iconView(activity);
         if (layer.icon != null) icon.setImageBitmap(layer.icon);
-        else icon.setImageDrawable(bg(activity, layer.color, 16));
+        else icon.setImageDrawable(solid(activity,layer.color,16));
         return icon;
     }
 

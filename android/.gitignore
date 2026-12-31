@@ -19,5 +19,6 @@
 *.pem
 *.apk
 !/downloads/APbetterMap-Android-v0.3.1.apk
+!/downloads/APbetterMap-Android-v0.3.4.apk
 __pycache__/
 *.pyc

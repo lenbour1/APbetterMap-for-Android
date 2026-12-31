@@ -6,7 +6,7 @@
 > # [828947560](https://qm.qq.com/q/LXhsDg98MC "点击加入 QQ 群")
 >
 
-**[下载 Android v0.3.1 APK](https://github.com/lenbour1/APbetterMap-for-Android/releases/download/android-v0.3.1/APbetterMap-Android-v0.3.1.apk)** · [发布说明](https://github.com/lenbour1/APbetterMap-for-Android/releases/tag/android-v0.3.1) · [制作个人地图包](android/README.md#准备个人地图包) · [地图接口与示例](android/MAP-API.md)
+**[下载 Android v0.3.4 APK](https://github.com/lenbour1/APbetterMap-for-Android/releases/download/android-v0.3.4/APbetterMap-Android-v0.3.4.apk)** · [发布说明](https://github.com/lenbour1/APbetterMap-for-Android/releases/tag/android-v0.3.4) · [制作个人地图包](android/README.md#准备个人地图包) · [地图接口与示例](android/MAP-API.md)
 
 星原随行是《蓝色星原：旅谣》的非官方安卓外置地图。本仓库是 KaCarl19 的 APbetterMap 安卓适配分支，基于电脑版 v1.9.2 开发。在手机上查看点位、跟着悬浮地图跑路线，也能回看自己走过的地方。[上游仓库](https://github.com/KaCarl19/APbetterMap) · [分支起点](https://github.com/KaCarl19/APbetterMap/commit/f7f317748f9d3655f41d281e437ee58ac77de0c5) · [电脑版原文与鸣谢](WINDOWS.md)
 
@@ -20,12 +20,12 @@
 
 ## 第一次使用
 
-1. **安装应用。** 在手机上下载并安装 `APbetterMap-Android-v0.3.1.apk`。需要核对文件时，使用对应的 SHA-256。[校验文件](https://github.com/lenbour1/APbetterMap-for-Android/releases/download/android-v0.3.1/SHA256SUMS)
+1. **安装应用。** 在手机上下载并安装 `APbetterMap-Android-v0.3.4.apk`。需要核对文件时，使用对应的 SHA-256。[校验文件](https://github.com/lenbour1/APbetterMap-for-Android/releases/download/android-v0.3.4/SHA256SUMS)
 2. **准备地图。** 在 Windows 电脑版依次加载新芽山谷、弗利斯城邦和夏露露村，用本仓库的制图工具生成 `APbetterMap-personal.zip`。想看更多奇波头像和对决图标，制图时加上 `--extra-icons`。[制图步骤和命令](android/README.md#准备个人地图包)
 3. **导入整包。** 把生成的 ZIP 传到手机，在星原随行点「选择个人地图包」，直接选中该 ZIP。进入新芽山谷后，点左上角的地名切换地图。
 4. **开启悬浮定位。** 在游戏里将小地图设为「锁定方向」，回到星原随行点「悬浮定位」，允许悬浮窗和系统屏幕共享。支持单应用共享时选择《蓝色星原》。横屏进入游戏，保持左上角小地图完整可见。
 
-悬浮窗显示区域名、中心点随移动更新时，定位已经生效。若一直等待定位，轻点浮窗，选底部的「校准小地图」，调整圆心和半径。结束时点浮窗右上角的红色方框。[手机定位与采样频率](android/README.md#手机定位)
+悬浮窗显示区域名、中心点随移动更新时，定位已经生效。若一直等待定位，轻点浮窗，打开「悬浮窗设置 → 校准小地图」，调整圆心和半径。结束时点浮窗右上角的红色 ×。[手机定位与采样频率](android/README.md#手机定位)
 
 ## 找奇波和筛选点位
 
@@ -45,7 +45,9 @@
 
 - **选路线。** 点「跑图路线」选择预设和路线段，或从「社区工坊」下载后点「导入路线」。定位后可选「从最近点开始」，根据引导线、方向和距离自行移动。应用会保存引导进度。[OK-AP 创意工坊](https://ok-ap-workshop.longersausage.com/)
 - **摆放浮窗。** 拖动地图可贴边，拖动左下角或右下角可调整大小。轻点地图展开菜单，在「悬浮窗设置」里切换横向、方形细框、圆形细框，调节透明度。开启「4 秒后隐藏菜单」后，两个缩放提示也会收起。
-- **调颜色和线宽。** 打开「定位设置 → 地图外观」，用色盘或 RGB 滑杆调整轨迹、足迹、引导线和人物颜色。人物中心点可选圆点、圆环、十字或菱形。
+- **调采样频率。** 在「定位设置」或「悬浮窗设置」拖动同一套 1–8 次/秒滑块，默认 2 次/秒。界面显示当前有效频率和限频原因。[方向稳定与预测](android/README.md#定位精度与方向稳定)
+- **调颜色和线宽。** 打开「定位设置 → 地图外观」，用色盘或 RGB 滑杆调整轨迹、足迹、引导线和人物颜色。人物中心点可选箭头、圆点、圆环、十字或菱形。
+- **调终点范围。** 在两处设置的「地图外观 → 引导线」调整段尾到达半径，范围 5–40 米。地图上的终点光圈采用相同的判定半径。
 
 ## 回看足迹和挑战
 
@@ -53,7 +55,7 @@
 
 ![新芽山谷足迹总览，黄色路径和青色估算范围](android/screenshots/footprints.png)
 
-连续识别到挑战图标右下角的绿色对勾后，应用会记录完成状态。点「足迹 → 本区已识别的挑战」查看坐标、时间或撤销记录，在「筛选图层」勾选「隐藏已完成」即可收起已完成点位。
+连续识别到挑战图标右下角的绿色对勾后，应用会记录完成状态。点「足迹 → 本区挑战与解谜记录」查看坐标、时间或撤销记录，在「筛选图层」勾选「隐藏已完成」即可收起已完成点位。
 
 <details>
 <summary>查看挑战记录界面</summary>
@@ -67,7 +69,7 @@
 - **做地图包或读取点位。** 电脑端制图工具把已有地图缓存、点位、图标和定位索引打成 ZIP。可按区域读取 `points.json`，用 `legend.json` 对照图层和图标。[制图参数、字段和读取示例](android/MAP-API.md#个人地图包)
 - **分享跑图路线。** 把示例保存为 `demo.apbroute.json`，在「跑图路线 → 导入路线」打开即可。支持 APbetterMap 路线 JSON v1/v2、OK-AP 巡游 JSON 或 ZIP v1、工坊路线 ZIP v3。导入时会把工坊的世界坐标换算成地图像素。[路线示例与坐标换算](android/MAP-API.md#路线导入)
 - **补充图标和分类。** 制图工具通过 `--extra-icons` 读取素素地图的 `apmap/4` 目录，用区域、点位编号和名称匹配图标。资料由电脑端获取。[数据来源、接口地址和回退方式](android/MAP-API.md#制图数据源)
-- **使用实时数据。** Android v0.3.1 的实时坐标供应用内部使用。上游 Windows 版开启「手机同步」后，授权网页可通过 `/api/state` 查位置、`/api/pois` 读点位、`/events` 订阅变化。[安卓定位流程](android/MAP-API.md#安卓定位流程) · [电脑版 HTTP 接口](android/MAP-API.md#电脑版手机同步)
+- **使用实时数据。** Android v0.3.4 的实时坐标供应用内部使用。上游 Windows 版开启「手机同步」后，授权网页可通过 `/api/state` 查位置、`/api/pois` 读点位、`/events` 订阅变化。[安卓定位流程](android/MAP-API.md#安卓定位流程) · [电脑版 HTTP 接口](android/MAP-API.md#电脑版手机同步)
 
 ## 项目与致谢
 

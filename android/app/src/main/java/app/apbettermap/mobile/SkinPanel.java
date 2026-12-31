@@ -37,7 +37,8 @@ final class SkinPanel extends LinearLayout {
         enabled = new Switch(context);
         enabled.setText("像素探险");
         enabled.setTextSize(17);
-        enabled.setTextColor(INK);
+        enabled.setTextColor(text(context,INK));
+        control(enabled);
         enabled.setChecked(PixelSkin.activeFrame(prefs) != PixelSkin.DEFAULT);
         body.addView(enabled, row(context, MATCH_PARENT, 48));
         LinearLayout choices = group(context, HORIZONTAL, 0);
@@ -107,7 +108,7 @@ final class SkinPanel extends LinearLayout {
     private void highlight(TextView caption, boolean active) {
         ((LinearLayout) caption.getParent()).setSelected(active);
         caption.setSelected(active);
-        caption.setTextColor(active ? Color.WHITE : DARK);
+        caption.setTextColor(active ? Color.WHITE : text(getContext(),DARK));
         caption.setBackground(bg(getContext(), active ? GREEN : MINT, 8));
     }
 }

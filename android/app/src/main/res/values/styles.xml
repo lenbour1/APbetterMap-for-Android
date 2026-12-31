@@ -7,4 +7,16 @@
         <item name="android:navigationBarColor">#123C39</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
+    <style name="PixelDialog" parent="android:style/Theme.Material.Dialog.Alert">
+        <item name="android:fontFamily">monospace</item>
+        <item name="android:colorAccent">#B8F575</item>
+        <item name="android:textColorPrimary">#FFF1C4</item>
+        <item name="android:textColorSecondary">#FFF1C4</item>
+        <item name="android:textColorLink">#95EAFF</item>
+        <item name="android:colorControlNormal">#FFF1C4</item>
+        <item name="android:colorControlActivated">#B8F575</item>
+        <item name="android:colorBackground">#303D72</item>
+        <item name="android:windowMinWidthMajor">65%</item>
+        <item name="android:windowMinWidthMinor">90%</item>
+    </style>
 </resources>

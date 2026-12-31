@@ -30,6 +30,7 @@ final class Atlas {
     final MapPackage files;
     final RouteGuide guide;
     final PlayerMotion motion = new PlayerMotion();
+    final TrackingState tracking = new TrackingState();
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Map<String, Layer> legend = new HashMap<>();

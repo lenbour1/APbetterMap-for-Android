@@ -80,6 +80,20 @@ final class RouteDrawing {
         if (line == null) return;
         int w = canvas.getWidth(), h = canvas.getHeight();
         if (line.region == region && !guide.done()) {
+            PointF finish = line.points.get(line.points.size()-1);
+            float radius = guide.finishRadius()/KiboTracker.metresPerPixel(region)*zoom;
+            float endX = left+finish.x*zoom, endY = top+finish.y*zoom;
+            brush.setStyle(Paint.Style.FILL);
+            brush.setColor(color());
+            brush.setAlpha(45);
+            canvas.drawCircle(endX,endY,radius,brush);
+            brush.setStyle(Paint.Style.STROKE);
+            brush.setColor(edge());
+            brush.setStrokeWidth(4*density);
+            canvas.drawCircle(endX,endY,radius,brush);
+            brush.setColor(color());
+            brush.setStrokeWidth(2*density);
+            canvas.drawCircle(endX,endY,radius,brush);
             PointF p = line.points.get(guide.index());
             float tx = left + p.x * zoom, ty = top + p.y * zoom;
             boolean drawTarget = true;

@@ -1,6 +1,6 @@
 # 星原随行地图接口与示例
 
-Android v0.3.1 对外提供两种文件入口。首次打开时用「选择个人地图包」装入三张地图。进入地图后，用「跑图路线 → 导入路线」添加自己的路线。应用通过系统文件选择器读取文件，第三方工具可以直接生成兼容的 JSON 或 ZIP。
+Android v0.3.4 对外提供两种文件入口。首次打开时用「选择个人地图包」装入三张地图。进入地图后，用「跑图路线 → 导入路线」添加自己的路线。应用通过系统文件选择器读取文件，第三方工具可以直接生成兼容的 JSON 或 ZIP。
 
 - 想查点位、地名和图标，读[个人地图包](#个人地图包)。想了解底图和补充图标的来源，读[制图数据源](#制图数据源)。
 - 想把一串坐标画成引导线，直接保存[路线示例](#路线导入)。工坊坐标需要按[世界坐标换算](#世界坐标换算)转换。
@@ -159,11 +159,13 @@ OK-AP 的 `x, z` 表示游戏世界坐标。下列 `u, v` 对应 APbetterMap 画
 
 ## 安卓定位流程
 
-安卓的实时坐标属于应用内部数据。APK 只导出启动界面，屏幕共享服务设为 `exported=false`。其他应用可生成地图包或路线供用户选择导入。工坊网页交给外部浏览器打开。v0.3.2 体验版增加了 `INTERNET` 权限，手动检查更新时会读取所选来源的公开版本信息。地图匹配、画面处理与足迹记录均在本机进行。[应用清单](app/src/main/AndroidManifest.xml) · [更新请求](app/src/main/java/app/apbettermap/mobile/UpdatePanel.java)
+安卓的实时坐标属于应用内部数据。APK 只导出启动界面，屏幕共享服务设为 `exported=false`。其他应用可生成地图包或路线供用户选择导入。工坊网页交给外部浏览器打开。`INTERNET` 权限用于手动检查更新，读取所选来源的公开版本信息。地图匹配、画面处理与足迹记录均在本机进行。[应用清单](app/src/main/AndroidManifest.xml) · [更新请求](app/src/main/java/app/apbettermap/mobile/UpdatePanel.java)
 
-1. 玩家同意系统屏幕共享后，`ProjectionService.process()` 取最新帧，识别横屏游戏左上角的小地图。省电、均衡、流畅三档每秒最多采样 1、2、4 次，静止或温控时自动降频。[采集服务](app/src/main/java/app/apbettermap/mobile/ProjectionService.java)
+1. 玩家同意系统屏幕共享后，`ProjectionService.process()` 通过 `acquireLatestImage()` 取最新帧，识别横屏游戏左上角的小地图。共用滑块设定每秒 1–8 次，默认 2 次。按采样开始时间调度下一拍，计算结束后最少让出 16 毫秒。搜索、画面供应和识别耗时会限制实际频率，系统省电或温控时上限为每秒 1 次。静止期间复用地形结果并继续读取朝向。[采集服务](app/src/main/java/app/apbettermap/mobile/ProjectionService.java) · [采样设置](app/src/main/java/app/apbettermap/mobile/SamplingControl.java)
 2. `Tracker` 确定小地图圆心与半径，`TerrainMatcher` 用离线索引匹配地形。应用内的 `ProjectionService.location()` 返回当前 `Fix` 或 `null`。调用方需先判空。`region` 的 0、1、2 分别代表 `xysg`、`fls`、`xll`，`x, y` 为地图像素，`score` 为匹配得分，`scale` 为匹配尺度。[跟踪器](app/src/main/java/app/apbettermap/mobile/Tracker.java) · [地形匹配](app/src/main/java/app/apbettermap/mobile/TerrainMatcher.java)
-3. `RouteGuide` 和 `MapOverlay` 使用定位结果更新引导线和悬浮窗。开启记录后，`TrailRecorder` 保存经过的路径。特殊奇波按同一种标志记录，挑战依靠图标右下角的绿色对勾确认。足迹、完成状态和引导进度保存在本机。[足迹记录](app/src/main/java/app/apbettermap/mobile/TrailRecorder.java) · [特殊奇波](app/src/main/java/app/apbettermap/mobile/KiboTracker.java) · [挑战识别](app/src/main/java/app/apbettermap/mobile/ChallengeDetector.java)
+3. 主线程中的 `TrackingState` 统一发布位置、状态、有效间隔和限频原因。主界面、两张 `MapCanvas`、浮窗和采样滑块订阅同一状态。采集代次检查会丢弃暂停、校准、尺寸切换和停止前排队的旧回调。[共享状态](app/src/main/java/app/apbettermap/mobile/TrackingState.java)
+4. `PlayerMotion` 独立分析中心金色连通区域，用形状置信度、第二帧确认和环绕角平滑稳定朝向。最近 2.2 秒、最多 12 个位置作最小二乘速度拟合，合格后辅助方向和显示预测。预测上限 0.55 秒、6 米，短暂丢失时收起预测，换区、传送和长丢失重置。[人物方向与预测](app/src/main/java/app/apbettermap/mobile/PlayerMotion.java) · [1€ filter 参考](https://gery.casiez.net/1euro/)
+5. `RouteGuide` 每拍使用实际定位评估进度。普通点半径 7 米，段尾使用 `finishRadius` 偏好，范围 5–40 米、默认 14 米，`RouteDrawing` 读取同一值绘制光圈。开启记录后，`TrailRecorder` 保存实际路径。特殊奇波按同一种标志记录，挑战依靠图标右下角的绿色对勾确认。足迹、完成状态和引导进度保存在本机。[路线判定](app/src/main/java/app/apbettermap/mobile/RouteGuide.java) · [足迹记录](app/src/main/java/app/apbettermap/mobile/TrailRecorder.java) · [特殊奇波](app/src/main/java/app/apbettermap/mobile/KiboTracker.java) · [挑战识别](app/src/main/java/app/apbettermap/mobile/ChallengeDetector.java)
 
 ## 电脑版手机同步
 

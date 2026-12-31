@@ -1,9 +1,19 @@
-**星原随行 Android v0.3.1** 是基于 KaCarl19 / APbetterMap 电脑版 v1.9.2 的非官方安卓适配分支，适用于 Android 10 及以上系统。
+**星原随行 Android v0.3.4** 是基于 KaCarl19 / APbetterMap 电脑版 v1.9.2 的非官方安卓适配分支，适用于 Android 10 及以上系统。
+
+## 本版更新
+
+- 悬浮地图右上角改用红色 × 结束屏幕共享。
+- 主界面与悬浮窗共用 1–8 Hz 采样滑块，默认 2 Hz，显示当前有效频率和限频原因。旧版三档设置沿用为 1、2、4 Hz。
+- 人物箭头增加连通区域筛选、形状置信度、环绕角平滑和突变多帧确认。箭头不清晰时，根据近期位置拟合方向。短程轨迹预测最多向前显示 0.55 秒、6 米，足迹与路线进度使用实际定位。
+- 段尾到达半径可在「地图外观 → 引导线」调整为 5–40 米，默认 14 米。主地图和悬浮地图显示相同世界半径的终点光圈，连续行进线穿过范围也可推进。
+- 定位状态改由共用状态发布，暂停、校准、恢复和停止时拦截过期回调。修复静止切换路线等待、首路点经过判定和暂停校准恢复状态。
+- 像素主题统一设置、列表、输入框、单选、开关、滑块和弹窗。透明度同时作用于小地图、边框、方位字和缩放提示。
+- 包含 Rust 足迹覆盖内核的四种 Android 架构，密集轨迹计算在后台进行。
 
 ## 安装和首次使用
 
-1. 在本页附件中下载并安装 **APbetterMap-Android-v0.3.1.apk**。
-2. 在电脑上按说明制作个人地图 ZIP，传到手机，首次启动时点「选择个人地图包」。[制图步骤](https://github.com/lenbour1/APbetterMap/blob/android-v0.3.1/android/README.md#准备个人地图包)
+1. 在本页附件中下载并安装 **APbetterMap-Android-v0.3.4.apk**。公开版与 v0.3.1 使用相同包名和签名，可直接覆盖升级。
+2. 在电脑上按说明制作个人地图 ZIP，传到手机，首次启动时点「选择个人地图包」。已有地图的公开版升级后可继续使用。[制图步骤](https://github.com/lenbour1/APbetterMap-for-Android/blob/android-v0.3.4/android/README.md#准备个人地图包)
 3. 在游戏中锁定小地图方向。点「悬浮定位」并授权悬浮窗和屏幕共享，横屏进入游戏。地图和定位可在手机本机离线使用。
 
 ## 功能
@@ -13,6 +23,10 @@
 - 跑图路线引导，支持 APbetterMap 路线和 OK-AP 工坊路线、巡游文件，玩家手动移动。
 - 本机记录足迹与估算覆盖范围，发现特殊奇波时统一标记并提示震动，识别绿色对勾后记录已完成挑战。
 
-[图文使用说明](https://github.com/lenbour1/APbetterMap/blob/android-v0.3.1/README.md) · [地图接口与示例](https://github.com/lenbour1/APbetterMap/blob/android-v0.3.1/android/MAP-API.md) · [上游项目](https://github.com/KaCarl19/APbetterMap)
+[图文使用说明](https://github.com/lenbour1/APbetterMap-for-Android/blob/android-v0.3.4/README.md) · [地图接口与示例](https://github.com/lenbour1/APbetterMap-for-Android/blob/android-v0.3.4/android/MAP-API.md) · [上游项目](https://github.com/KaCarl19/APbetterMap)
 
-安装包的 SHA-256 为 `232a31584e2d64a72f5291730bf85021cc7cee35f48720caf9dd4a9396ee6cc1`。附件中的 `SHA256SUMS` 可用于核对文件。
+## 验证情况
+
+Android 16 模拟器通过实际屏幕共享、暂停、暂停校准、恢复和停止流程，以及双窗口设置同步、5/14/40 米到达范围、三种边框透明度和主题切换检查。用户提供的录屏用于方向、足迹和挑战识别回放。真机延迟、耗电和温控表现取决于设备与游戏负载。
+
+安装包的 SHA-256 为 `666e92c2ce22038aff2ecf64698554090d351eb93b7f31eeb1cf8cfe6112ff5f`。附件中的 `SHA256SUMS` 可用于核对文件。

@@ -17,9 +17,12 @@ final class MapAppearance {
     // Line widths in tenths of a dp, footprint radius in metres, cursor diameter in dp.
     final int[] sizes = {24, 35, 32, 16};
     static final int ARROW = 4;
+    static final String FINISH_RADIUS = "finishRadius";
+    static final int MIN_FINISH = 5, MAX_FINISH = 40, DEFAULT_FINISH = 14;
     int shape = ARROW;
     boolean showLine = true, showCoverage = true, predict = true;
     int areaOpacity = 47;
+    int finishRadius = DEFAULT_FINISH;
     private final Paint ink = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path outline = new Path();
 
@@ -34,6 +37,7 @@ final class MapAppearance {
         showCoverage = prefs.getBoolean("showCoverage",true);
         predict = prefs.getBoolean("predictMotion",true);
         areaOpacity = Math.max(5, Math.min(100, prefs.getInt("coverageOpacity", areaOpacity)));
+        finishRadius = Math.max(MIN_FINISH,Math.min(MAX_FINISH,prefs.getInt(FINISH_RADIUS,DEFAULT_FINISH)));
     }
 
     void apply(Atlas atlas, MapAppearance original) {
@@ -48,6 +52,7 @@ final class MapAppearance {
         if (original == null || showLine != original.showLine) edit.putBoolean("showLine",showLine);
         if (original == null || showCoverage != original.showCoverage) edit.putBoolean("showCoverage",showCoverage);
         if (original == null || predict != original.predict) edit.putBoolean("predictMotion",predict);
+        if (original == null || finishRadius != original.finishRadius) edit.putInt(FINISH_RADIUS,finishRadius);
         edit.apply();
         atlas.trails.style = new MapAppearance(atlas.prefs);
         atlas.trails.changed();

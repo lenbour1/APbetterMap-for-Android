@@ -1,7 +1,9 @@
 package app.apbettermap.mobile;
 
+import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.graphics.*;
 import android.graphics.drawable.*;
 import android.view.*;
@@ -13,7 +15,32 @@ final class Ui {
     static int dp(Context c, float value) {
         return Math.round(c.getResources().getDisplayMetrics().density * value);
     }
-    static GradientDrawable bg(Context c, int color, float r) {
+    static boolean pixel(Context context) {
+        return PixelSkin.activeFrame(context.getSharedPreferences("atlas",Context.MODE_PRIVATE)) != PixelSkin.DEFAULT;
+    }
+    static int text(Context context, int color) {
+        if (!pixel(context)) return color;
+        return switch (color) {
+            case DARK, INK, 0xff3d5d55 -> PixelSkin.CREAM;
+            case GREEN -> PixelSkin.MOSS;
+            case CORAL -> PixelSkin.ROSE;
+            default -> color;
+        };
+    }
+    static Drawable bg(Context c, int color, float r) {
+        if (pixel(c)) {
+            int panel = switch (color) {
+                case PAPER -> PixelSkin.INDIGO;
+                case MINT, 0xffedf7f0 -> PixelSkin.SLATE;
+                case GREEN -> PixelSkin.JADE;
+                case CORAL -> PixelSkin.BERRY;
+                default -> 0;
+            };
+            if (panel != 0) return PixelSkin.panel(c,panel);
+        }
+        return solid(c,color,r);
+    }
+    static GradientDrawable solid(Context c, int color, float r) {
         GradientDrawable shape = new GradientDrawable();
         shape.setColor(color);
         shape.setCornerRadius(dp(c, r));
@@ -24,14 +51,15 @@ final class Ui {
         v.setFocusable(true);
         v.setOnClickListener(ignored -> run.run());
         v.setForeground(new RippleDrawable(android.content.res.ColorStateList.valueOf(0x307b958b), null,
-                bg(v.getContext(), Color.WHITE, 18)));
+                solid(v.getContext(), Color.WHITE, 18)));
     }
     static TextView label(Context c, String text, int sp, int color, boolean bold) {
         TextView v = new TextView(c);
         v.setText(text);
         v.setTextSize(sp);
-        v.setTextColor(color);
-        if (bold) v.setTypeface(Typeface.DEFAULT_BOLD);
+        v.setTextColor(text(c,color));
+        if (pixel(c)) v.setTypeface(Typeface.MONOSPACE,bold ? Typeface.BOLD : Typeface.NORMAL);
+        else if (bold) v.setTypeface(Typeface.DEFAULT_BOLD);
         v.setGravity(Gravity.CENTER_VERTICAL);
         v.setIncludeFontPadding(false);
         return v;
@@ -55,7 +83,7 @@ final class Ui {
         TextView view = label(c, title, 16, fg, true);
         view.setGravity(Gravity.CENTER);
         view.setBackground(bg(c,bg,18));
-        view.setCompoundDrawablesWithIntrinsicBounds(icon(c,icon,fg),null,null,null);
+        view.setCompoundDrawablesWithIntrinsicBounds(icon(c,icon,text(c,fg)),null,null,null);
         view.setCompoundDrawablePadding(dp(c,8));
         view.setPadding(dp(c,16),0,dp(c,16),0);
         click(view,run);
@@ -85,18 +113,65 @@ final class Ui {
         click(item, run);
         return item;
     }
+    static void control(TextView view) {
+        Context context = view.getContext();
+        view.setTextColor(text(context,view.getCurrentTextColor()));
+        int accent = text(context,GREEN);
+        if (view instanceof CompoundButton button) {
+            button.setButtonTintList(ColorStateList.valueOf(accent));
+            if (button instanceof Switch toggle) {
+                int[][] states = {{android.R.attr.state_checked},{}};
+                toggle.setThumbTintList(new ColorStateList(states,new int[]{accent,pixel(context) ? PixelSkin.CREAM : 0xffeeeeee}));
+                toggle.setTrackTintList(new ColorStateList(states,new int[]{accent,pixel(context) ? 0xff7c82a4 : 0xff9aa5a0}));
+            }
+        }
+        if (view instanceof EditText input) {
+            input.setHintTextColor(text(context,DARK));
+            input.setBackgroundTintList(ColorStateList.valueOf(accent));
+        }
+    }
+    static void controls(View view) {
+        if (view instanceof TextView label) control(label);
+        if (view instanceof SeekBar bar) {
+            // RGB sliders carry their own channel colours.
+            CharSequence name = bar.getContentDescription();
+            if (name == null || !"RGB".contains(name.toString())) {
+                ColorStateList tint = ColorStateList.valueOf(text(view.getContext(),GREEN));
+                bar.setProgressTintList(tint);
+                bar.setThumbTintList(tint);
+            }
+        }
+        if (view instanceof ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) controls(group.getChildAt(i));
+        }
+    }
+    static AlertDialog.Builder alert(Context context) {
+        return new AlertDialog.Builder(context,pixel(context) ? R.style.PixelDialog : 0) {
+            @Override public AlertDialog create() {
+                AlertDialog dialog = super.create();
+                dialog.setOnShowListener(ignored -> {
+                    if (pixel(context)) dialog.getWindow().setBackgroundDrawable(PixelSkin.panel(context,PixelSkin.INDIGO));
+                    controls(dialog.getWindow().getDecorView());
+                });
+                return dialog;
+            }
+        };
+    }
     static void showPanel(Dialog dialog, View stage, View content) {
         showPanel(dialog, stage, content, 620);
     }
     static void showPanel(Dialog dialog, View stage, View content, int height) {
         Context context = stage.getContext();
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        controls(content);
         dialog.setContentView(content);
         Window window = dialog.getWindow();
         window.setBackgroundDrawable(bg(context, PAPER, 18));
         dialog.show();
-        Runnable fit = () -> window.setLayout(Math.min(dp(context, 440), Math.round(stage.getWidth() * .94f)),
-                Math.min(dp(context, height), Math.round(stage.getHeight() * .86f)));
+        Runnable fit = () -> window.setLayout(Math.min(dp(context, 440), Math.round(
+                        (stage.getWidth()-stage.getPaddingLeft()-stage.getPaddingRight())*.94f)),
+                Math.min(dp(context,height),Math.round(
+                        (stage.getHeight()-stage.getPaddingTop()-stage.getPaddingBottom())*.9f)));
         View.OnLayoutChangeListener resize = (v,l,t,r,b,ol,ot,or,ob) -> fit.run();
         stage.addOnLayoutChangeListener(resize);
         dialog.setOnDismissListener(d -> stage.removeOnLayoutChangeListener(resize));

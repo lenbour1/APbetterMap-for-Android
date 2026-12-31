@@ -16,7 +16,7 @@ import app.apbettermap.mobile.RouteFiles.Pack;
 /** One navigation cursor shared by both maps, advanced only by the capture service. */
 final class RouteGuide {
     private static final float REACHED_METRES = 7f;
-    private static final float FINISH_METRES = 14f;
+    private final Atlas atlas;
     private TerrainMatcher.Fix previous;
     private long previousTime;
     private final SharedPreferences prefs;
@@ -30,6 +30,7 @@ final class RouteGuide {
     private boolean paused;
 
     RouteGuide(Context context, Atlas atlas) {
+        this.atlas = atlas;
         prefs = atlas.prefs;
         changed = atlas.trails::changed;
         library = new RouteLibrary(context, atlas.files);
@@ -86,6 +87,7 @@ final class RouteGuide {
     int index() { return next; }
     boolean paused() { return paused; }
     boolean done() { return line() != null && next >= line().points.size(); }
+    int finishRadius() { return atlas.trails.style.finishRadius; }
     boolean hasFollowing() { return pack != null && part + 1 < pack.lines.size(); }
     void following() {
         if (hasFollowing()) start(id, pack, part + 1);
@@ -145,7 +147,7 @@ final class RouteGuide {
         List<PointF> points = line.points;
         int cursor = next;
         long elapsed = now - previousTime;
-        boolean continuous = previous != null && elapsed > 0 && elapsed <= 2100
+        boolean continuous = previous != null && elapsed > 0 && elapsed <= 2500
                 && fix.near(previous,12 + (int)(elapsed*.075));
         // Consider the immediate segment only. A distant crossing must not finish a loop early.
         float walked = 0;
@@ -153,9 +155,9 @@ final class RouteGuide {
             PointF target = points.get(cursor);
             double distance = Math.hypot(fix.x - target.x, fix.y - target.y) * metres;
             boolean last = cursor == points.size()-1;
-            boolean hit = distance <= (last ? FINISH_METRES : REACHED_METRES);
+            boolean hit = distance <= (last ? finishRadius() : REACHED_METRES);
             if (!hit && continuous && last) hit = crossedFinish(target,fix,metres);
-            if (!hit && continuous && cursor > 0 && !last && distance <= 36) {
+            if (!hit && continuous && !last && distance <= 36) {
                 hit = passed(target, points.get(cursor + 1), fix, metres);
             }
             if (!hit) break;
@@ -172,7 +174,7 @@ final class RouteGuide {
         if (length2 == 0) return false;
         float x = target.x - previous.x, y = target.y - previous.y;
         float t = (x*dx + y*dy) / length2;
-        return t > 0 && t < 1 && Math.hypot(x - t*dx, y - t*dy)*metres <= FINISH_METRES;
+        return t > 0 && t < 1 && Math.hypot(x - t*dx, y - t*dy)*metres <= finishRadius();
     }
     private boolean passed(PointF a, PointF b, TerrainMatcher.Fix fix, float metres) {
         float dx = b.x - a.x, dy = b.y - a.y;

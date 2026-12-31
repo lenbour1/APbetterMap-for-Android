@@ -24,7 +24,6 @@ public final class ProjectionService extends Service implements MapOverlay.Actio
     private static final int NOTICE = 101;
     private static final String CHANNEL = "map_tracking";
     private static WeakReference<ProjectionService> running = new WeakReference<>(null);
-    static Runnable observer;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final HandlerThread thread = new HandlerThread("AP Map", android.os.Process.THREAD_PRIORITY_BACKGROUND);
     private Handler worker;
@@ -35,6 +34,11 @@ public final class ProjectionService extends Service implements MapOverlay.Actio
     private Atlas atlas;
     private PowerManager power;
     private volatile boolean ending;
+    private volatile int captureEpoch;
+    private final SharedPreferences.OnSharedPreferenceChangeListener sampling = (prefs,key) -> {
+        if (!Sampling.KEY.equals(key) && !"mode".equals(key)) return;
+        worker.post(this::resample);
+    };
     // Projection and image resources are owned exclusively by the worker thread.
     private MediaProjection projection;
     private VirtualDisplay display;
@@ -51,6 +55,11 @@ public final class ProjectionService extends Service implements MapOverlay.Actio
     private boolean paused, hidden, editing, sentPreview, attached;
     private int base, width, height;
     private final Runnable tick = this::process;
+    private void resample() {
+        if (ending || paused || hidden || (editing && sentPreview) || reader == null) return;
+        worker.removeCallbacks(tick);
+        worker.post(tick);
+    }
     private final MediaProjection.Callback callback = new MediaProjection.Callback() {
         @Override public void onStop() { main.post(ProjectionService.this::stop); }
         @Override public void onCapturedContentResize(int w, int h) {
@@ -97,8 +106,9 @@ public final class ProjectionService extends Service implements MapOverlay.Actio
         var keys = challenges.sample(frame,tracker.readHint(),fix,atlas.challenges(fix.region),now);
         if (keys.isEmpty()) return;
         long when = System.currentTimeMillis();
+        int epoch = captureEpoch;
         main.post(() -> {
-            if (!ending && running.get() == this) atlas.recordChallenges(keys,when);
+            if (!ending && running.get() == this && epoch == captureEpoch) atlas.recordChallenges(keys,when);
         });
     }
     private void checkBadges(long now) {
@@ -111,8 +121,9 @@ public final class ProjectionService extends Service implements MapOverlay.Actio
         var fix = tracker.fix;
         var ring = tracker.readHint();
         long wall = System.currentTimeMillis();
+        int epoch = captureEpoch;
         main.post(() -> {
-            if (ending || running.get() != this) return;
+            if (ending || running.get() != this || epoch != captureEpoch) return;
             if (atlas.trails.observe(fix,ring,hits,now,wall)) DiscoveryHaptics.onNewSpecial(this,atlas);
         });
     }
@@ -124,6 +135,7 @@ public final class ProjectionService extends Service implements MapOverlay.Actio
         worker = new Handler(thread.getLooper());
         atlas = Atlas.get(this);
         recording = atlas.prefs.getBoolean("recordTrail",true);
+        atlas.prefs.registerOnSharedPreferenceChangeListener(sampling);
         power = getSystemService(PowerManager.class);
     }
     private Notification notification() {
@@ -134,7 +146,7 @@ public final class ProjectionService extends Service implements MapOverlay.Actio
         return new Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.ic_map_pinned)
                 .setContentTitle("星原随行 · 悬浮定位").setContentText("本机屏幕共享中，点此打开地图")
                 .setOngoing(true).setContentIntent(open).setOnlyAlertOnce(true)
-                .addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this,R.drawable.ic_square),
+                .addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this,R.drawable.ic_x),
                         "停止共享",stop).build()).build();
     }
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
@@ -154,7 +166,8 @@ public final class ProjectionService extends Service implements MapOverlay.Actio
             overlay = new MapOverlay(windowContext,this,atlas.prefs.getInt("region",0));
             overlay.show();
             running = new WeakReference<>(this);
-            if (observer != null) observer.run();
+            atlas.motion.reset();
+            atlas.tracking.publish(true,label,null,0,"");
             Point size = displaySize();
             worker.post(() -> startCapture(grant,size));
         } catch (RuntimeException e) { fail("无法显示地图，请检查悬浮窗权限"); }
@@ -225,11 +238,12 @@ public final class ProjectionService extends Service implements MapOverlay.Actio
     private void syncCapture() {
         if (display == null || reader == null || ending) return;
         worker.removeCallbacks(tick);
+        captureEpoch++;
         tracker.reset();
         clearBadge();
         breakTrail();
         boolean portrait = width < height || base < 200;
-        boolean freeze = paused || (editing && sentPreview);
+        boolean freeze = (paused && !editing) || (editing && sentPreview);
         boolean waiting = hidden || portrait;
         try {
             // Android 14+ reports visible/resize only while recording. A detached surface
@@ -237,9 +251,9 @@ public final class ProjectionService extends Service implements MapOverlay.Actio
             attach(!freeze && (!waiting || Build.VERSION.SDK_INT >= 34));
         } catch (RuntimeException error) { fail("共享已停止"); return; }
         if (freeze || waiting) {
-            publish(paused ? "已暂停" : hidden ? "等待游戏" : "请横屏",null);
+            publish(editing ? "正在校准" : paused ? "已暂停" : hidden ? "等待游戏" : "请横屏",null);
         } else {
-            publish("等待小地图",null);
+            publish(editing ? "正在校准" : "等待小地图",null);
             worker.postDelayed(tick,100);
         }
     }
@@ -259,7 +273,7 @@ public final class ProjectionService extends Service implements MapOverlay.Actio
             else change.putFloat(key+"_x",chosen.x).putFloat(key+"_y",chosen.y).putFloat(key+"_r",chosen.radius);
             change.apply();
             manual = chosen;
-            tracker.reset();
+            syncCapture();
         });
     }
     @Override public void pause(boolean value) {
@@ -269,56 +283,70 @@ public final class ProjectionService extends Service implements MapOverlay.Actio
         worker.post(() -> {
             editing = open;
             sentPreview = false;
-            clearBadge();
-            breakTrail();
-            if (open && frame != null && frame.width > 0 && width > height && !paused && !hidden) {
-                worker.removeCallbacks(tick);
-                worker.post(tick);
-            } else if (!open) syncCapture();
+            syncCapture();
         });
     }
     private void publish(String status, TerrainMatcher.Fix fix) {
-        float heading = fix == null ? Float.NaN : PlayerMotion.readHeading(frame,tracker.readHint());
-        long now = SystemClock.elapsedRealtime();
+        publish(status,fix,PlayerMotion.Observation.NONE,SystemClock.elapsedRealtime(),0,"");
+    }
+    private void publishSample(String status, TerrainMatcher.Fix fix, long sampleTime, int interval, String limit) {
+        PlayerMotion.Observation heading = fix == null ? PlayerMotion.Observation.NONE
+                : PlayerMotion.observe(frame,tracker.readHint());
+        int effective = (int)Math.max(interval,SystemClock.elapsedRealtime()-sampleTime+16);
+        if (effective > interval+30 && limit.isEmpty()) limit = " · 识别耗时";
+        publish(status,fix,heading,sampleTime,effective,limit);
+    }
+    private void publish(String status, TerrainMatcher.Fix fix, PlayerMotion.Observation heading,
+                         long now, int interval, String limit) {
+        int epoch = captureEpoch;
         main.post(() -> {
-            if (ending || running.get() != this) return;
-            PlayerMotion motion = atlas.motion;
-            float before = motion.heading;
-            boolean predicted = motion.aheadX != 0 || motion.aheadY != 0;
-            motion.update(fix, heading, now);
-            boolean newFix = current != fix;
-            if (status.equals(label) && !newFix && !predicted && Float.compare(before,motion.heading) == 0) return;
+            if (ending || running.get() != this || epoch != captureEpoch) return;
+            if (interval == 0) atlas.motion.reset();
+            atlas.motion.update(fix,heading,now);
+            atlas.guide.update(fix,now);
             label = status;
             current = fix;
-            if (newFix) atlas.guide.update(fix);
-            overlay.update(label,fix);
-            if (observer != null) observer.run();
+            atlas.tracking.publish(true,status,fix,interval,limit);
         });
+    }
+    private void schedule(long started, int interval) {
+        worker.postDelayed(tick,Sampling.remaining(started,SystemClock.elapsedRealtime(),interval));
     }
     private void sendPreview() {
         int[] pixels = new int[frame.gray.length];
         for (int i = 0; i < pixels.length; i++) pixels[i] = 0xff000000 | (frame.gray[i]&255) * 0x010101;
         Bitmap image = Bitmap.createBitmap(pixels,frame.width,frame.height,Bitmap.Config.ARGB_8888);
         MiniMap.Circle initial = manual == null ? tracker.circle(base) : manual;
-        main.post(() -> { if (!ending && overlay != null) overlay.preview(image,initial); });
+        int epoch = captureEpoch;
+        main.post(() -> {
+            if (!ending && overlay != null && epoch == captureEpoch) overlay.preview(image,initial);
+            else image.recycle();
+        });
         sentPreview = true;
         attach(false);
     }
     private void process() {
-        if (ending || paused || hidden || reader == null || width < height || base < 200) return;
+        if (ending || (paused && !editing) || hidden || reader == null || width < height || base < 200) return;
         if (!Settings.canDrawOverlays(this)) { fail("悬浮窗权限已关闭"); return; }
         long now = SystemClock.elapsedRealtime();
         long generation = atlas.trails.generation();
-        int mode = atlas.prefs.getInt("mode",1);
-        int interval = mode==0 ? 1000 : mode==2 ? 250 : 500;
-        if (power.isPowerSaveMode() || power.getCurrentThermalStatus() >= PowerManager.THERMAL_STATUS_MODERATE) interval = 1000;
+        int interval = Sampling.interval(SamplingControl.rate(atlas.prefs));
+        String limit = "";
+        if (power.isPowerSaveMode()) {
+            interval = 1000;
+            limit = " · 系统省电";
+        }
+        if (power.getCurrentThermalStatus() >= PowerManager.THERMAL_STATUS_MODERATE) {
+            interval = 1000;
+            limit = " · 温控限频";
+        }
         try {
             try (Image image = reader.acquireLatestImage()) {
                 if (image == null) {
                     recorder.disconnect();
                     clearBadge();
-                    publish("等待画面",null);
-                    worker.postDelayed(tick,interval);
+                    publishSample("等待画面",null,now,interval," · 等待画面");
+                    schedule(now,interval);
                     return;
                 }
                 Image.Plane plane = image.getPlanes()[0];
@@ -326,8 +354,8 @@ public final class ProjectionService extends Service implements MapOverlay.Actio
                 if (crop.width() < frame.width || crop.height() < frame.height) {
                     recorder.disconnect();
                     clearBadge();
-                    publish("等待画面",null);
-                    worker.postDelayed(tick,interval);
+                    publishSample("等待画面",null,now,interval," · 等待画面");
+                    schedule(now,interval);
                     return;
                 }
                 frame.read(plane.getBuffer(),plane.getRowStride(),plane.getPixelStride(),crop.left,crop.top,
@@ -346,12 +374,15 @@ public final class ProjectionService extends Service implements MapOverlay.Actio
                     recorderGeneration = generation;
                 }
                 TrailRecorder.Segment part = recorder.accept(tracker.fix,now);
+                int epoch = captureEpoch;
                 if (part != null) main.post(() -> {
-                    if (!ending) atlas.trails.add(part, generation);
+                    if (!ending && running.get() == this && epoch == captureEpoch) atlas.trails.add(part,generation);
                 });
             }
-            publish(tracker.fix == null ? tracker.state : Atlas.NAMES[tracker.fix.region],tracker.fix);
-            worker.postDelayed(tick,tracker.nextDelay);
+            if (tracker.nextDelay > interval && limit.isEmpty()) limit = " · 搜索降频";
+            publishSample(tracker.fix == null ? tracker.state : Atlas.NAMES[tracker.fix.region],
+                    tracker.fix,now,tracker.nextDelay,limit);
+            schedule(now,tracker.nextDelay);
         } catch (RuntimeException e) { fail("画面采集失败，请重新选择游戏"); }
     }
     private void fail(String message) {
@@ -364,15 +395,16 @@ public final class ProjectionService extends Service implements MapOverlay.Actio
     @Override public void stop() { stopSelf(); }
     @Override public void onDestroy() {
         ending = true;
+        atlas.prefs.unregisterOnSharedPreferenceChangeListener(sampling);
         if (running.get() == this) {
             running.clear();
-            atlas.motion.update(null,Float.NaN,SystemClock.elapsedRealtime());
+            atlas.motion.reset();
             atlas.guide.update(null);
+            atlas.tracking.publish(false,"离线浏览",null,0,"");
         }
         atlas.trails.special.disconnect();
         atlas.trails.flush();
         if (overlay != null) overlay.close();
-        if (observer != null) observer.run();
         worker.removeCallbacksAndMessages(null);
         worker.post(() -> {
             if (projection != null) projection.unregisterCallback(callback);
