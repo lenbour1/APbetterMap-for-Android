@@ -6,7 +6,7 @@
 
 ## 安装
 
-1. 在 Android 10 或更高版本的手机上安装公开版。 [下载 v0.3.1 APK](https://github.com/lenbour1/APbetterMap/raw/refs/heads/main/android/downloads/APbetterMap-Android-v0.3.1.apk) · [SHA-256 校验文件](downloads/SHA256SUMS)
+1. 在 Android 10 或更高版本的手机上安装公开版。[下载 v0.3.1 APK](https://github.com/lenbour1/APbetterMap/releases/download/android-v0.3.1/APbetterMap-Android-v0.3.1.apk) · [SHA-256 校验文件](https://github.com/lenbour1/APbetterMap/releases/download/android-v0.3.1/SHA256SUMS) · [发布说明](https://github.com/lenbour1/APbetterMap/releases/tag/android-v0.3.1)
 2. 在电脑上按下一节生成个人地图 ZIP，传到手机的「下载」文件夹。
 3. 首次打开星原随行，点「选择个人地图包」，选中完整的 ZIP。导入成功后会打开新芽山谷，点左上角地名可切换弗利斯城邦和夏露露村。
 

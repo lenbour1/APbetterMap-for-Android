@@ -31,7 +31,7 @@ python android/tools/prepare_atlas.py --install "D:\Games\APbetterMap" --extra-i
 ]
 ```
 
-根目录的 `legend.json` 按图层键索引。制图工具输出的每项依次为 `[默认图标文件, 颜色, 默认可见, 类别, 名称到图标的映射]`。图层键用于查图例，类别用于分组。地名在各区的 `labels.json`，每行为 `[地名, x, y]`，允许空列表。
+根目录的 `legend.json` 按图层键索引。制图工具输出的每项依次为 `[默认图标文件, 颜色, 默认可见, 类别, 名称到图标的映射]`。图层键用于查图例，类别用于分组。部分旧版图例只有前三项。缺少类别时沿用图层键，缺少名称映射时使用空对象。地名在各区的 `labels.json`，每行为 `[地名, x, y]`，允许空列表。
 
 ```json
 {
@@ -53,8 +53,9 @@ with ZipFile("APbetterMap-personal.zip") as atlas:
         if layer != "挑战":
             continue
         name = alias[0] if alias else original
-        default, color, visible, category, variants = legend[layer]
-        icon = variants.get(name, default)
+        style = legend[layer]
+        variants = style[4] if len(style) > 4 else {}
+        icon = variants.get(name, style[0])
         print(point_id, name, x, y, icon)
         break
     else:
