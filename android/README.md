@@ -2,6 +2,8 @@
 
 **星原随行是 KaCarl19 的 APbetterMap 的非官方 Android 适配分支。** 感谢 KaCarl19 提供地图坐标系、点位读取、区域与路线数据。本分支基于电脑版 v1.9.2 开发，安卓端使用 Java 和 Android 原生界面，新增本机画面采集、离线定位、悬浮地图、足迹、分组图层和跑图引导。[上游仓库](https://github.com/KaCarl19/APbetterMap) · [基准提交 f7f3177](https://github.com/KaCarl19/APbetterMap/commit/f7f317748f9d3655f41d281e437ee58ac77de0c5)
 
+想读取点位、制作路线或接入电脑版实时数据，可直接查看[地图接口与可运行示例](MAP-API.md)。[安卓图文首页](../README.md) · [地图包字段](MAP-API.md#个人地图包) · [路线格式](MAP-API.md#路线导入) · [制图数据源](MAP-API.md#制图数据源) · [电脑版手机同步](MAP-API.md#电脑版手机同步)
+
 ## 安装
 
 1. 在 Android 10 或更高版本的手机上安装公开版。 [下载 v0.3.1 APK](https://github.com/lenbour1/APbetterMap/raw/refs/heads/main/android/downloads/APbetterMap-Android-v0.3.1.apk) · [SHA-256 校验文件](downloads/SHA256SUMS)

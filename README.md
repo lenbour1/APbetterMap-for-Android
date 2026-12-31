@@ -1,240 +1,72 @@
-# 星原随行 · APbetterMap 安卓适配分支
+# 星原随行 · APbetterMap for Android
 
-本仓库是 **KaCarl19 开发的 APbetterMap 的非官方 Android 分支**。安卓适配从电脑版 v1.9.2 开始，感谢上游提供地图坐标、点位格式、预设路线及素材出处。[上游仓库](https://github.com/KaCarl19/APbetterMap) · [分支起点 f7f3177](https://github.com/KaCarl19/APbetterMap/commit/f7f317748f9d3655f41d281e437ee58ac77de0c5)
+年前赶工做出来了，也算是49年入国（哭笑），欢迎各位来玩，闲聊游戏群：828947560。
 
-Android 10 及以上可在手机本机识别游戏小地图，查看悬浮地图、筛选图层、记录足迹和挑战，或跟随社区路线跑图。公开 APK 首次启动需导入用电脑版素材生成的个人地图 ZIP。
+**[下载 Android v0.3.1 APK](https://github.com/lenbour1/APbetterMap/raw/refs/heads/main/android/downloads/APbetterMap-Android-v0.3.1.apk)** · [GitHub Releases](https://github.com/lenbour1/APbetterMap/releases) · [制作个人地图包](android/README.md#准备个人地图包) · [地图接口与示例](android/MAP-API.md)
 
-**[下载 Android v0.3.1 APK](https://github.com/lenbour1/APbetterMap/raw/refs/heads/main/android/downloads/APbetterMap-Android-v0.3.1.apk)** · [制作个人地图包](android/README.md#准备个人地图包) · [使用说明与致谢](android/README.md) · [SHA-256](android/downloads/SHA256SUMS)
+星原随行是《蓝色星原：旅谣》的非官方安卓外置地图，基于 KaCarl19 的 APbetterMap 电脑版 v1.9.2 开发。在手机上查看点位、跟着悬浮地图跑路线，也能回看自己走过的地方。[上游仓库](https://github.com/KaCarl19/APbetterMap) · [分支起点](https://github.com/KaCarl19/APbetterMap/commit/f7f317748f9d3655f41d281e437ee58ac77de0c5) · [电脑版原文与鸣谢](WINDOWS.md)
 
-以下为上游 Windows 项目的原始说明，电脑版下载、使用方式和鸣谢均保留在下方。
-
----
+**需要 Android 10 或更高版本。** 首次使用公开版要在电脑上制作个人地图 ZIP。导入后，查图和定位都在手机本机完成，可以离线使用。
 
 <p align="center">
-  <img src="docs/banner.png" width="960" alt="蓝原更好的地图 APbetterMap">
+  <img src="android/screenshots/world-map.png" width="31%" alt="新芽山谷主地图，顶部可切换地图和搜索，底部可查看足迹或开启悬浮定位">
+  <img src="android/screenshots/layers.png" width="31%" alt="按八类玩法筛选图层，可选整组、隐藏已完成或全不选">
+  <img src="android/screenshots/portraits.png" width="31%" alt="倚风林地的同一处栖息地显示两种奇波头像，黄线为已走轨迹">
 </p>
+
+## 第一次使用
+
+1. **安装应用。** 在手机上下载并安装 `APbetterMap-Android-v0.3.1.apk`。需要核对文件时，使用对应的 SHA-256。[校验文件](android/downloads/SHA256SUMS)
+2. **准备地图。** 在 Windows 电脑版依次加载新芽山谷、弗利斯城邦和夏露露村，用本仓库的制图工具生成 `APbetterMap-personal.zip`。想看更多奇波头像和对决图标，制图时加上 `--extra-icons`。[制图步骤和命令](android/README.md#准备个人地图包)
+3. **导入整包。** 把生成的 ZIP 传到手机，在星原随行点「选择个人地图包」，直接选中该 ZIP。进入新芽山谷后，点左上角的地名切换地图。
+4. **开启悬浮定位。** 在游戏里将小地图设为「锁定方向」，回到星原随行点「悬浮定位」，允许悬浮窗和系统屏幕共享。支持单应用共享时选择《蓝色星原》。横屏进入游戏，保持左上角小地图完整可见。
+
+悬浮窗显示区域名、中心点随移动更新时，定位已经生效。若一直等待定位，轻点浮窗，选底部的「校准小地图」，调整圆心和半径。结束时点浮窗右上角的红色方框。[手机定位与采样频率](android/README.md#手机定位)
+
+## 找奇波和筛选点位
+
+在右侧点「筛选图层」。各地图按已有点位显示宝箱与收集、挑战与解谜、奇波与生物、地区首领、传送与设施、野外采集、资源建筑、任务与互动。可以选整组，也可以点「细分」按名称查找。
+
+**只找一种奇波**时，依次点「全不选 → 奇波与生物 → 可捕捉奇波 → 细分」，搜索并勾选目标，再点「确定 → 应用」。同一刷新点可显示多个头像。部分普通生物和场景点位使用通用图标。
+
+**遇到特殊奇波**时，应用识别小地图上的标志，将闪光、异色和星彩统一标记。贴边的金色箭头表示方向。首次确认新目标时会请求短震动，可在「足迹」中关闭或回看标记。
+
+## 跑图路线和悬浮地图
 
 <p align="center">
-  <a href="https://www.bilibili.com/video/BV1r21zzVEMr/"><img src="https://img.shields.io/badge/B站视频-14.2万播放-FB7299?logo=bilibili&logoColor=white" alt="Bilibili 14.2万播放"></a>
-  <a href="https://github.com/KaCarl19/APbetterMap/releases"><img src="https://img.shields.io/github/v/release/KaCarl19/APbetterMap" alt="GitHub Release"></a>
-  <a href="https://github.com/KaCarl19/APbetterMap/releases"><img src="https://img.shields.io/github/downloads/KaCarl19/APbetterMap/total?label=下载" alt="下载量"></a>
-  <a href="https://github.com/KaCarl19/APbetterMap/stargazers"><img src="https://img.shields.io/github/stars/KaCarl19/APbetterMap?style=flat" alt="Stars"></a>
-  <img src="https://img.shields.io/badge/平台-Windows-2677B8" alt="Windows">
+  <img src="android/screenshots/route-library.png" width="28%" alt="跑图路线列表，包含已导入的 OK-AP 巡游和地图预设路线">
+  <img src="android/screenshots/minimap.png" width="36%" alt="圆形悬浮地图中的目标方向、距离、缩放、校准和暂停按钮">
+  <img src="android/screenshots/appearance.png" width="28%" alt="地图外观面板，可用色盘、RGB 滑杆和线宽预览调整轨迹">
 </p>
 
-<p align="center">
-  <b>中文</b> · <a href="#english">English</a>
-</p>
+- **选路线。** 点「跑图路线」选择预设和路线段，或从「社区工坊」下载后点「导入路线」。定位后可选「从最近点开始」，根据引导线、方向和距离自行移动。应用会保存引导进度。[OK-AP 创意工坊](https://ok-ap-workshop.longersausage.com/)
+- **摆放浮窗。** 拖动地图可贴边，拖动左下角或右下角可调整大小。轻点地图展开菜单，在「悬浮窗设置」里切换横向、方形细框、圆形细框，调节透明度。开启「4 秒后隐藏菜单」后，两个缩放提示也会收起。
+- **调颜色和线宽。** 打开「定位设置 → 地图外观」，用色盘或 RGB 滑杆调整轨迹、足迹、引导线和人物颜色。人物中心点可选圆点、圆环、十字或菱形。
 
-# 蓝原更好的地图 APbetterMap
+## 回看足迹和挑战
 
-《蓝色星原：旅谣》PC 版的**免费开源**外置实时大地图。它只**截屏读取**游戏左上角的小地图，在独立窗口里实时显示你在大地图上的位置、朝向、轨迹和互动地图点位，跑图再也不用反复打开大地图。
+点「足迹 → 查看本区足迹」。图中黄线是走过的路径，青色区域按设定半径估算，可用来找还没走过的地方。截图中的 35 米是本次设置的足迹半径，游戏内的实际扫描范围尚待实测。
 
-> 🎬 介绍视频：[【蓝色星原：旅谣】免费开源的实时地图工具，跑图再也不用开大地图](https://www.bilibili.com/video/BV1r21zzVEMr/)
-> 💬 反馈 QQ 群：697437136
+![新芽山谷足迹总览，黄色路径和青色估算范围](android/screenshots/footprints.png)
 
-## 📊 玩家反响
-
-视频 2026-12-02 发布后，一周内收到了很多玩家的支持（数据截至 2026-12-08，北京时间）：
-
-| B 站播放 | 点赞 | 投币 | 收藏 | 转发 | GitHub 下载 | GitHub Star |
-| --- | --- | --- | --- | --- | --- | --- |
-| **14.2 万** | 2856 | 1732 | **6105** | 2171 | **1.9 万+** | 121 |
-
-评论区的建议大多已经做进了软件：地图区域边界、日服 / 台服 / 云游戏识别、扫图涂色和可调半径、画线跟跑路线、标记完成快捷键、自动标记完成、只显示星辉矿等搜索结果、手机同步扫图范围、悬浮小地图、路线分享码、手动选择小地图位置……感谢每一条反馈！
-
-## 🛡️ 安全说明
-
-- **只读截屏**：像录屏软件一样截取画面。不注入游戏、不装驱动、不读写内存、不改游戏文件、不抓包。
-- **不模拟键鼠**：不自动跑图、不自动打怪，所有操作都由你自己完成。
-- **不抢焦点**：运行时不弹窗，启动时焦点会还给游戏。
-- **源码公开**：任何人都可以检查。联网只用于检查和下载新版本（GitHub、Mirror酱）、下载地图素材；手机同步只在你自己的局域网内。
-- 这是非官方工具，官方规则以游戏公告为准。
-
-## ✨ 功能
-
-| 功能 | 说明 |
-| --- | --- |
-| 🧭 实时定位 | 带朝向的玩家箭头和轨迹；拖动暂停跟随，按 `F` 回到当前位置。支持新芽山谷、弗利斯城邦、夏露露村，自动识别区域。 |
-| 🎯 自动 / 手动校准 | 自动适配各种分辨率、宽高比（含带鱼屏）、窗口模式和界面缩放；识别不准时可**手动框选小地图位置**，云游戏和任何窗口都能用。 |
-| 🗂️ 点位图层 | 宝箱、传送、星律、乌咪、奇波解谜、首领、奇波蛋等按类别开关，并显示当前区域完成数量。主地图、悬浮窗和手机页缩小时保留筛选后的点位，图标随之缩小。 |
-| 🔍 搜索与附近 | `Ctrl+F` 搜索名称或分类，可只在地图上显示搜索结果（如只看星辉矿）；附近列表按距离显示未完成点位。 |
-| ✅ 完成记录 | 双击、右键或快捷键 `Ctrl+Alt+D` 标记完成，`Ctrl+Z` 撤销，按 `H` 隐藏已完成。 |
-| ✨ 自动标记完成 | 识别星识经验、快捷阅读或星律拾取提示后，自动勾选 20 米内对应的宝箱、解谜、星律和阅读物。 |
-| ☑️ 同步小地图勾选 | 在「图层」开启「同步小地图勾选（乌咪/挑战）」（默认关闭）。跑图时，连续三次识别到乌咪、挑战或探索挑战图标右下角的勾，就把大地图上对应的点标成已完成。 |
-| 🧭 刷奇波扫图 | 黄色覆盖显示今天扫过的范围，自动识别步行 / 骑乘切换半径（可调 5–200 米），每天北京时间 04:00 清空；可自定义提示音。 |
-| 🛣️ 路线 | 内置预设路线；画线跟跑（带方向箭头）；保存自己的路线并在列表里随时显示；用 `APBR1:` 分享码或文件分享。 |
-| 📍 自定义标记 | 地图空白处右键添加；可用 `APBM1:` 分享码或 `.apbmarks.json` 文件分享、导入导出。 |
-| 🗗 悬浮小地图 | 置顶、鼠标穿透、不抢焦点，单屏玩家可叠在游戏上；可选「对截屏隐身」。默认 `Ctrl+Alt+M` 显示 / 隐藏。 |
-| 📱 手机同步 | 同一 Wi-Fi 下扫码打开手机网页地图，实时显示位置和扫图范围，完成状态双向同步。 |
-| 💾 进度备份 | 导出 / 合并导入进度，存档自动备份，损坏时自动恢复；新版会自动发现旧版进度。 |
-| 🙋 新手提示 | 首次打开会逐个介绍各功能的位置，可随时跳过，也能从公告卡片重新打开。 |
-
-<p align="center">
-  <img src="docs/demo.gif" width="800" alt="在地图侧栏搜索宝箱并跳转到结果">
-</p>
-
-<p align="center">
-  <img src="docs/screenshot-main.png" width="960" alt="弗利斯城邦地图与图层侧栏">
-</p>
+连续识别到挑战图标右下角的绿色对勾后，应用会记录完成状态。点「足迹 → 本区已识别的挑战」查看坐标、时间或撤销记录，在「筛选图层」勾选「隐藏已完成」即可收起已完成点位。
 
 <details>
-<summary>更多界面截图</summary>
+<summary>查看挑战记录界面</summary>
 
-| 搜索点位 | 附近点位 | 自定义标记 |
-| --- | --- | --- |
-| ![搜索宝箱](docs/screenshot-search.png) | ![附近未完成点位](docs/screenshot-nearby.png) | ![自定义标记](docs/screenshot-marker.png) |
+![已识别的挑战，按条目显示名称、地图坐标和识别时间](android/screenshots/challenge-log.png)
 
 </details>
 
-## 🚀 快速开始
+## 地图数据与开放接口
 
-1. 到 [Releases](https://github.com/KaCarl19/APbetterMap/releases) 下载 `APbetterMap-*-win64-setup.exe`（安装版）或 `APbetterMap-*-win64-full.zip`（免安装，解压到可写文件夹，不要放在 `C:\Program Files`）。都已附带地图素材，无需安装 Python。
-2. 运行 `APbetterMap.exe`。首次运行会生成约 250 MB 地图缓存（十几秒）。
-3. 游戏用**窗口或无边框全屏**，保持左上角小地图可见，几秒内即可定位。
+- **做地图包或读取点位。** 电脑端制图工具把已有地图缓存、点位、图标和定位索引打成 ZIP。可按区域读取 `points.json`，用 `legend.json` 对照图层和图标。[制图参数、字段和读取示例](android/MAP-API.md#个人地图包)
+- **分享跑图路线。** 把示例保存为 `demo.apbroute.json`，在「跑图路线 → 导入路线」打开即可。支持 APbetterMap 路线 JSON v1/v2、OK-AP 巡游 JSON 或 ZIP v1、工坊路线 ZIP v3。导入时会把工坊的世界坐标换算成地图像素。[路线示例与坐标换算](android/MAP-API.md#路线导入)
+- **补充图标和分类。** 制图工具通过 `--extra-icons` 读取素素地图的 `apmap/4` 目录，用区域、点位编号和名称匹配图标。资料由电脑端获取。[数据来源、接口地址和回退方式](android/MAP-API.md#制图数据源)
+- **使用实时数据。** Android v0.3.1 的实时坐标供应用内部使用。上游 Windows 版开启「手机同步」后，授权网页可通过 `/api/state` 查位置、`/api/pois` 读点位、`/events` 订阅变化。[安卓定位流程](android/MAP-API.md#安卓定位流程) · [电脑版 HTTP 接口](android/MAP-API.md#电脑版手机同步)
 
-- 更新：有新版时底部会提示，点开「软件更新」即可下载、校验并自动替换，进度保留。更新来源二选一：GitHub（免费，默认），或 [Mirror酱](https://mirrorchyan.com/zh/projects?rid=APbetterMap&source=APbetterMap_readme)（填入 CDK，国内更快）。打开「有新版时自动下载」后，会按所选来源下载，关闭软件时自动装好。
-- 手动更新：覆盖到原文件夹即可保留进度；装到新文件夹时会自动发现旧版进度并提示导入。
-- 卸载：设置、缓存、记录和日志都在 exe 所在文件夹里，删除该文件夹即可。
-- exe 未签名，Windows 可能提示「未知发布者」。请确认文件来自本项目的 GitHub Releases 后再运行。
+## 项目与致谢
 
-## ❓ 常见问题
+感谢 **KaCarl19** 提供地图坐标基准、点位读取和预设路线。安卓分支采用 Java 和 Android 原生界面，增加了本机屏幕采集、悬浮定位、足迹、挑战记录和路线引导。[安卓源码与编译](android/README.md#编译) · [Windows 电脑版](https://github.com/KaCarl19/APbetterMap/releases)
 
-| 问题 | 处理方法 |
-| --- | --- |
-| 一直「未找到游戏」 | 5 秒后点状态栏的「手动选择游戏窗口」。TapTap、日服、台服等版本一般都能自动识别。 |
-| 网页云游戏 | 用浏览器打开官方「[云·蓝色星原](https://azurpromilia.manjuu.com/cloudgame)」，切到那个标签页就会自动识别；建议按 F11 全屏，画面越大越准。 |
-| 其他平台云游戏 / 其他窗口 | 把游戏画面留在前台且无遮挡，点「手动选择游戏窗口」→「显示其他窗口」；小地图位置不对时用「手动选择小地图」框一下。 |
-| 小地图不可见 | 关闭挡住左上角的菜单或窗口。右上角绿灯 = 已定位，黄灯 = 搜索中，灰灯 = 看不到小地图。 |
-| 点位挤在一起 | 放大地图，或在「图层」里只保留想找的分类。点击时优先选离指针最近的图标中心。坐标相同的点可以从搜索结果分别选中。 |
-| 勾选没有同步 | 让游戏保持前台，确认已定位且相应图层已打开。图标贴近圆边、被角色箭头遮住或与邻点难以区分时会跳过。开启同步后，乌咪只靠完成勾判定。按 `Ctrl+Z` 撤销后，本次运行不会再自动勾选该点。 |
-| 截屏黑屏 | 独占全屏无法截屏，请改为窗口或无边框全屏。 |
-| 定位慢 / 偶尔跳 | 启动或传送后通常 0.5–2 秒定位，相似地形会自行纠正。室内、副本没有底图。 |
-| 会联网吗？ | 启动约 8 秒后访问一次 GitHub 和 Mirror酱检查新版本，不上传个人信息；填了 Mirror酱 CDK 时，CDK 只会发给 Mirror酱。更新包和地图素材要你点了才下载（开启「有新版时自动下载」除外）。 |
-
-点位可能包含尚未开放的内容。距离按「游戏 1 单位 = 1 米」换算。
-
-## 🛠 从源码运行
-
-需要 Windows 和 Python 3.12+：
-
-```powershell
-pip install numpy opencv-python mss pillow
-```
-
-地图素材请从 Releases 下载 `APbetterMap-assets-*.zip`，解压到项目根目录（得到 `maps/tiles/` 和 `maps/poi/`）。**请优先使用素材包**，避免给原站增加负载；素材包失效时再用 `tools/fetch_tiles.py` / `tools/fetch_poi.py`。
-
-```powershell
-pythonw app.py                                 # 启动
-python -m unittest discover -s tests           # 测试（部分需要本地截图样本）
-python app.py --selftest <截图目录>             # 离线回放小地图截图
-```
-
-用户数据保存在 `data/user.json`，窗口与校准设置在 `config.json`，日志在 `logs/bsm.log`（北京时间），都只存在本机。
-
-## 🙏 鸣谢
-
-- 预设路线：新芽山谷、弗利斯的完整扫图、极简扫图、Boss 路线和幻蝶×影蝠定向路线来自 B 站 UP 主「故障杭州人」的视频 <https://www.bilibili.com/video/BV1Db1rzeEpw/>，由视频画面提取，个别位置可能有少量偏差。
-- 游戏图标：素素地图 lsxy.susudesu.com（CC BY-NC 4.0；游戏图片版权归上海蛮啾）。
-- 以及 B 站评论区和 QQ 群里每一位提建议、报问题的玩家。
-
-<a name="素材来源与免责声明"></a>
-
-## ⚠️ 素材来源与免责声明
-
-本项目是玩家个人制作的非官方工具，**与《蓝色星原：旅谣》的开发商、发行商及下列素材站点均无任何关联**，也未获得其授权或认可。
-
-| 素材 | 来源 | 获取方式 |
-| --- | --- | --- |
-| 新芽山谷、弗利斯城邦底图瓦片 | B站 Wiki「蓝色星原：旅谣 WIKI」社区地图（wiki.biligame.com/ap；与星原档案室互动地图所用底图相同） | Releases 素材包附带；备用：`tools/fetch_tiles.py` |
-| 夏露露村底图 | 星原档案室 互动地图（promilia.wiki） | Releases 素材包附带；备用：`tools/fetch_poi.py` |
-| 互动地图点位数据、点位图标 | 星原档案室 互动地图（promilia.wiki） | Releases 素材包附带；备用：`tools/fetch_poi.py` |
-| 区域轮廓与名称 | [星原档案室区域探索数据](https://promilia.wiki/interactive-map/js/region-exploration-data.js) | Releases 素材包附带；也可在工具内下载素材 |
-| 地图上的游戏图标 | 素素地图 lsxy.susudesu.com（CC BY-NC 4.0；游戏图片版权归上海蛮啾） | Releases 素材包附带 |
-| 游戏画面、地图美术、图标原画 | 《蓝色星原：旅谣》（积咪网络开发、蛮啾网络发行） | 由上述站点整理，本项目不直接提取游戏文件 |
-
-- Git 仓库不提供上述素材的数据包。为避免每位用户都去原站重复抓取，**Releases 发布包附带了一份素材副本**并保留来源说明（包内 `素材来源与免责声明.txt`）。附带素材仅供个人非商业使用，请勿二次分发或用于商业用途。
-- 点位数据由社区从游戏配置中整理，**不保证准确、完整或与当前版本一致**。
-- 本工具仅供学习交流和个人游戏辅助，禁止商业用途。使用产生的任何后果（包括但不限于账号风险）由使用者自行承担。
-- 权利人如认为有不妥（包括发布包中附带的素材），请通过 [GitHub Issue](https://github.com/KaCarl19/APbetterMap/issues) 联系，我们会及时删除或调整。
-
-本项目自身的代码（不含上述第三方素材）仅供个人学习参考。
-
----
-
-<a name="english"></a>
-
-# APbetterMap (English)
-
-<p align="center"><a href="#蓝原更好的地图-apbettermap">中文</a> · <b>English</b></p>
-
-A **free and open-source** real-time external map for the PC version of *Azur Promilia* (《蓝色星原：旅谣》). It **only reads screen captures** of the in-game minimap (top-left corner) and shows your position, facing, trail and interactive map markers on the full map in a separate window — no more opening the in-game map every few seconds.
-
-> 🎬 Intro video (Chinese): [Bilibili BV1r21zzVEMr](https://www.bilibili.com/video/BV1r21zzVEMr/)
-> 💬 Feedback: QQ group 697437136 or [GitHub Issues](https://github.com/KaCarl19/APbetterMap/issues)
->
-> The app's interface is in Chinese.
-
-## 📊 Community response
-
-Within a week of the video's release on 2026-12-02 (figures as of 2026-12-08, Beijing time):
-
-| Bilibili views | Likes | Coins | Favorites | Shares | GitHub downloads | GitHub stars |
-| --- | --- | --- | --- | --- | --- | --- |
-| **142K** | 2,856 | 1,732 | **6,105** | 2,171 | **19K+** | 121 |
-
-Most suggestions from the comment section have since shipped: region borders, JP/TW/cloud client support, sweep coverage with adjustable radius, route drawing, completion hotkey, auto-completion, search-result-only display, phone sync, floating minimap, route share codes, manual minimap selection, and more. Thank you!
-
-## 🛡️ Safety
-
-- **Screen capture only** — like a screen recorder. No injection, no drivers, no memory reading/writing, no game file changes, no packet capture.
-- **No input simulation** — no auto-pathing or auto-combat; you play the game yourself.
-- **No focus stealing** — no pop-ups; focus returns to the game on launch.
-- **Open source** — network access is only used to check and download updates (GitHub / MirrorChyan), and download map assets; phone sync stays on your local network.
-- This is an unofficial tool; the game's official rules take precedence.
-
-## ✨ Features
-
-| Feature | Description |
-| --- | --- |
-| 🧭 Live tracking | Player arrow with facing and trail; drag to pause follow, `F` to recenter. Supports 新芽山谷, 弗利斯城邦 and 夏露露村 with automatic region detection. |
-| 🎯 Auto / manual calibration | Handles any resolution, aspect ratio (incl. ultrawide), window mode and UI scale; you can also **select the minimap area manually**, which works for cloud gaming and any window. |
-| 🗂️ Marker layers | Chests, teleports, 星律, 乌咪, puzzles, bosses, eggs and more, toggled per category with per-region completion counts. |
-| 🔍 Search & nearby | `Ctrl+F` search with an option to show only the results on the map; nearby list of unfinished markers sorted by distance. |
-| ✅ Completion | Double-click, right-click or `Ctrl+Alt+D` to mark done, `Ctrl+Z` to undo, `H` to hide completed. |
-| ✨ Auto-completion | Detects in-game pickup/reading prompts and checks off the matching marker within 20 m. |
-| ☑️ Minimap checkmarks | Under 图层, enable 同步小地图勾选（乌咪/挑战）. Three consecutive detections of a lower-right checkmark mark the corresponding 乌咪, 挑战 or 探索挑战 as complete. Off by default. |
-| 🧭 Daily sweep | Yellow coverage of where you have been today; radius switches automatically between walking and riding (adjustable 5–200 m) and resets at 04:00 Beijing time; custom alert sound. |
-| 🛣️ Routes | Built-in preset routes, freehand route drawing with arrows, saved routes in a list, sharing via `APBR1:` codes or files. |
-| 📍 Custom markers | Right-click to add; share via `APBM1:` codes or `.apbmarks.json` files. |
-| 🗗 Floating minimap | Always-on-top, click-through overlay for single-monitor players, optionally hidden from screen capture. `Ctrl+Alt+M` by default. |
-| 📱 Phone sync | Scan a QR code on the same Wi-Fi to open a mobile web map showing your position and sweep coverage, with two-way completion sync. |
-| 💾 Backup | Export / merge-import progress, automatic backups and recovery; new versions find old progress automatically. |
-| 🙋 Guided tour | A first-run walkthrough of where everything is; skippable and replayable. |
-
-## 🚀 Quick start
-
-1. Download `APbetterMap-*-win64-setup.exe` (installer) or `APbetterMap-*-win64-full.zip` (portable; extract to a writable folder, not `C:\Program Files`) from [Releases](https://github.com/KaCarl19/APbetterMap/releases). Map assets are included; no Python needed.
-2. Run `APbetterMap.exe`. The first launch builds a ~250 MB map cache (about ten seconds).
-3. Play in **windowed or borderless fullscreen** with the minimap visible; tracking starts within seconds.
-
-The exe is unsigned, so Windows may warn about an unknown publisher — only run files downloaded from this project's GitHub Releases. All settings, cache and progress live next to the exe; delete the folder to uninstall.
-
-## 🛠 Run from source
-
-Windows + Python 3.12+:
-
-```powershell
-pip install numpy opencv-python mss pillow
-pythonw app.py
-```
-
-Extract `APbetterMap-assets-*.zip` from Releases into the project root first (`maps/tiles/`, `maps/poi/`). Please prefer the asset pack over re-fetching from the source sites.
-
-## 🙏 Credits & disclaimer
-
-- Preset routes: extracted from the videos of Bilibili creator 「故障杭州人」 (<https://www.bilibili.com/video/BV1Db1rzeEpw/>); positions may be slightly off.
-- Game icons: 素素地图 lsxy.susudesu.com (CC BY-NC 4.0; game artwork © 上海蛮啾).
-- Map tiles: Bilibili Wiki community map (wiki.biligame.com/ap) and 星原档案室 (promilia.wiki); marker data and region outlines: 星原档案室. Game art © the game's developer (积咪网络) and publisher (蛮啾网络).
-
-This is an unofficial fan-made tool with **no affiliation with or endorsement by** the game's developer, publisher or the asset sites above. Bundled assets are for personal, non-commercial use only. Marker data may be incomplete or outdated. Use at your own risk. Rights holders may request removal via [GitHub Issues](https://github.com/KaCarl19/APbetterMap/issues). See the Chinese section [素材来源与免责声明](#素材来源与免责声明) for the full table.
+截图来自安卓应用与悬浮窗测试。感谢蓝色星原：旅谣 WIKI、星原档案室、素素地图提供底图和点位资料，感谢故障杭州人、OK-AP 工坊作者提供路线，感谢 Lucide 提供界面图标。个人地图包仅供本人非商业使用，游戏美术归相应权利人所有。[完整来源与致谢](android/README.md#素材来源与致谢) · [素素地图](https://lsxy.susudesu.com/) · [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/deed.zh-hans)
