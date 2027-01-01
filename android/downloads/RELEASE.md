@@ -14,7 +14,7 @@
 
 1. 在本页附件中下载并安装 **APbetterMap-Android-v0.3.4.apk**。公开版与 v0.3.1 使用相同包名和签名，可直接覆盖升级。
 2. 本版内置新芽山谷、弗利斯城邦、夏露露村、点位、图标和预设路线。安装后打开即可看图，无需另外下载地图包。已有地图的公开版升级后会继续优先读取原有个人地图。
-3. 地图包制作说明面向源码构建和地图数据开发者。[制图步骤](https://github.com/lenbour1/APbetterMap-for-Android/blob/android-v0.3.4/android/README.md#准备个人地图包)
+3. 地图包制作说明面向源码构建和地图数据开发者。[制图步骤](https://github.com/lenbour1/APbetterMap-for-Android/blob/main/android/README.md#准备个人地图包)
 4. 在游戏中锁定小地图方向。点「悬浮定位」并授权悬浮窗和屏幕共享，横屏进入游戏。地图和定位可在手机本机离线使用。
 
 ## 功能
@@ -24,7 +24,7 @@
 - 跑图路线引导，支持 APbetterMap 路线和 OK-AP 工坊路线、巡游文件，玩家手动移动。
 - 本机记录足迹与估算覆盖范围，发现特殊奇波时统一标记并提示震动，识别绿色对勾后记录已完成挑战。
 
-[图文使用说明](https://github.com/lenbour1/APbetterMap-for-Android/blob/android-v0.3.4/README.md) · [地图接口与示例](https://github.com/lenbour1/APbetterMap-for-Android/blob/android-v0.3.4/android/MAP-API.md) · [上游项目](https://github.com/KaCarl19/APbetterMap)
+[图文使用说明](https://github.com/lenbour1/APbetterMap-for-Android/blob/main/README.md) · [地图接口与示例](https://github.com/lenbour1/APbetterMap-for-Android/blob/main/android/MAP-API.md) · [上游项目](https://github.com/KaCarl19/APbetterMap)
 
 ## 验证情况
 
