@@ -55,7 +55,7 @@ final class SourcePanel {
                 "https://ok-ap-workshop.longersausage.com/");
         section("界面与使用说明");
         link("Xaero’s Minimap", "方形与圆形小地图参考了此模组的视觉布局。", "https://www.mcmod.cn/class/1701.html");
-        paragraph("《蓝色星原：旅谣》由积咪网络开发、蛮啾网络发行。各项美术素材归原权利人所有。个人地图包仅供个人非商业使用，请勿二次分发。", list);
+        paragraph("《蓝色星原：旅谣》由积咪网络开发、蛮啾网络发行。地图、点位和图标来自各自标注的社区与素材来源，使用条件见下方说明。相关游戏美术版权归原权利人所有。", list);
         disclosure("上游素材说明", "sources.txt");
         disclosure("Lucide 图标许可", "Lucide-LICENSE.txt");
         ScrollView scroll = new ScrollView(activity);

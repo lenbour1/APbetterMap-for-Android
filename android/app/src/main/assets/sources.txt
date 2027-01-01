@@ -1,0 +1,13 @@
+星原随行是玩家制作的非官方安卓地图工具，与《蓝色星原：旅谣》开发商、发行商及下列社区资料来源均无关联，也未获得官方认可。
+
+本应用的 Android 安装包内置地图瓦片、点位、图例和图标，供应用离线显示。地图与点位由公开社区资料整理，可能不准确、过时或不完整。素材版权和许可各不相同，具体来源如下。
+
+新芽山谷与弗利斯城邦底图瓦片来自 B 站 Wiki「蓝色星原：旅谣 WIKI」社区地图。该社区地图与星原档案室互动地图使用相同底图。来源：https://wiki.biligame.com/ap
+
+夏露露村底图、互动点位、图标、区域轮廓和地名来自星原档案室互动地图。来源：https://promilia.wiki/
+
+图标与补充点位分类资料来自素素地图。其站点资料遵循 CC BY-NC 4.0，要求署名并限于非商业用途。游戏图片版权归上海蛮啾。来源：https://lsxy.susudesu.com/ 许可：https://creativecommons.org/licenses/by-nc/4.0/deed.zh-hans
+
+部分预设路线由 APbetterMap 上游根据故障杭州人的视频整理，位置可能有少量偏差。来源：https://www.bilibili.com/video/BV1Db1rzeEpw/
+
+本应用按上述来源公开提供非商业的安卓适配程序。请保留各来源署名并遵循对应素材许可。游戏美术和站点素材的权利归各自作者或权利人所有。权利人如需调整，请通过项目仓库联系维护者：https://github.com/lenbour1/APbetterMap-for-Android

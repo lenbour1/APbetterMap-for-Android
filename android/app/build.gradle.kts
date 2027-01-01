@@ -7,7 +7,7 @@ android {
         applicationId = "app.apbettermap.mobile"
         minSdk = 29
         targetSdk = 36
-        versionCode = 7
+        versionCode = 8
         versionName = "0.3.4"
     }
     buildTypes {

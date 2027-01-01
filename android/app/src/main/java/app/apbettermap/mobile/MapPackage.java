@@ -29,7 +29,8 @@ final class MapPackage {
 
     MapPackage(Context context) {
         assets = context.getAssets();
-        folder = bundled(context) ? null : directory(context);
+        File imported = directory(context);
+        folder = new File(imported, ".ready").isFile() ? imported : null;
     }
     private static File directory(Context context) {
         return new File(context.getNoBackupFilesDir(), "atlas-v1");
@@ -42,7 +43,7 @@ final class MapPackage {
         }
     }
     static boolean ready(Context context) {
-        return bundled(context) || new File(directory(context), ".ready").isFile();
+        return new File(directory(context), ".ready").isFile() || bundled(context);
     }
     InputStream stream(String name) throws IOException {
         if (folder == null || name.equals("Lucide-LICENSE.txt")) return assets.open(name);
@@ -66,7 +67,7 @@ final class MapPackage {
     }
 
     static synchronized void install(Context context, InputStream source) throws IOException {
-        if (ready(context)) return;
+        if (new File(directory(context), ".ready").isFile()) return;
         File destination = directory(context);
         File pending = Files.createTempDirectory(context.getNoBackupFilesDir().toPath(), "atlas-").toFile();
         try {

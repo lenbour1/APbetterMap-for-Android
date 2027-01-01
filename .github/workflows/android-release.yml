@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - android/downloads/RELEASE.md
+      - android/downloads/SHA256SUMS
+      - android/downloads/APbetterMap-Android-v*.apk
 
 permissions:
   contents: write
@@ -29,18 +31,19 @@ jobs:
           read -r checksum apk < SHA256SUMS
           [[ "$apk" =~ ^APbetterMap-Android-(v[0-9]+\.[0-9]+\.[0-9]+)\.apk$ ]]
           version="${BASH_REMATCH[1]}"
-          git -C "$GITHUB_WORKSPACE" diff --exit-code "refs/tags/android-$version" HEAD -- "android/downloads/$apk" android/downloads/SHA256SUMS
+          git -C "$GITHUB_WORKSPACE" rev-parse --verify "refs/tags/android-$version" >/dev/null
           digest="$(sha256sum "$apk" | cut -d ' ' -f 1)"
           if [[ "$checksum" != "$digest" ]]; then
             echo "SHA256SUMS does not match $apk" >&2
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
-      - name: Publish the Android release
+      - name: Replace the Android release assets
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.package.outputs.version }}
         run: |
-          gh release create "android-$VERSION" "APbetterMap-Android-$VERSION.apk" SHA256SUMS \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --latest \
+          gh release upload "android-$VERSION" "APbetterMap-Android-$VERSION.apk" SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --clobber
+          gh release edit "android-$VERSION" --repo "$GITHUB_REPOSITORY" --latest \
             --title "星原随行 Android $VERSION" --notes-file RELEASE.md

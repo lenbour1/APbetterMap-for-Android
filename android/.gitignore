@@ -8,6 +8,14 @@
 /app/src/androidTest/assets/
 /app/src/main/assets/*
 !/app/src/main/assets/Lucide-LICENSE.txt
+!/app/src/main/assets/sources.txt
+!/app/src/main/assets/legend.json
+!/app/src/main/assets/pairs.idx
+!/app/src/main/assets/special_kibo.png
+!/app/src/main/assets/*.png
+!/app/src/main/assets/*.webp
+!/app/src/main/assets/*/
+!/app/src/main/assets/routes/
 /generated/
 /trail-coverage/target/
 /local.properties

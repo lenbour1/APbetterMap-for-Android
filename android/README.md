@@ -7,10 +7,10 @@
 ## 安装
 
 1. 在 Android 10 或更高版本的手机上安装公开版。[下载 v0.3.4 APK](https://github.com/lenbour1/APbetterMap-for-Android/releases/download/android-v0.3.4/APbetterMap-Android-v0.3.4.apk) · [SHA-256 校验文件](https://github.com/lenbour1/APbetterMap-for-Android/releases/download/android-v0.3.4/SHA256SUMS) · [发布说明](https://github.com/lenbour1/APbetterMap-for-Android/releases/tag/android-v0.3.4)
-2. 在电脑上按下一节生成个人地图 ZIP，传到手机的「下载」文件夹。
-3. 首次打开星原随行，点「选择个人地图包」，选中完整的 ZIP。导入成功后会打开新芽山谷，点左上角地名可切换弗利斯城邦和夏露露村。
+2. 打开后即可查看内置的新芽山谷、弗利斯城邦和夏露露村地图，点左上角地名切换区域。首次使用不需要下载或导入地图文件。
+3. 公开版首次使用不需要制作或导入地图包。下一节说明制图脚本与地图 ZIP 格式，供源码构建和地图数据开发使用。
 
-公开版包名为 `app.apbettermap.mobile.release`，安装包只包含应用和界面图标。使用内置个人地图的开发版包名为 `app.apbettermap.mobile`。两种安装可共存，各自保存地图、筛选、足迹和路线进度。升级同一版本系列时请使用相同包名和签名。
+公开版包名为 `app.apbettermap.mobile.release`，正式 APK 内含完整的离线基础地图。已由此前版本导入到应用私有目录的地图、筛选、足迹和路线进度仍优先使用，并会在更新时保留。开发版使用 `app.apbettermap.mobile` 包名，两种安装可共存。升级公开版时请使用正式签名的 APK。
 
 ## 准备个人地图包
 
